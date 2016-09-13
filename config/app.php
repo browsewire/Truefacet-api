@@ -149,7 +149,8 @@ return [
          * Third-party Providers...
          */
         'Way\Generators\GeneratorsServiceProvider',
-        'Xethron\MigrationsGenerator\MigrationsGeneratorServiceProvider'
+        'Xethron\MigrationsGenerator\MigrationsGeneratorServiceProvider',
+        'Cviebrock\LaravelElasticsearch\ServiceProvider'
 	],
 
 	/*
@@ -175,6 +176,7 @@ return [
 		'Cookie'    => 'Illuminate\Support\Facades\Cookie',
 		'Crypt'     => 'Illuminate\Support\Facades\Crypt',
 		'DB'        => 'Illuminate\Support\Facades\DB',
+        'Elasticsearch' => 'Cviebrock\LaravelElasticsearch\Facade',
 		'Eloquent'  => 'Illuminate\Database\Eloquent\Model',
 		'Event'     => 'Illuminate\Support\Facades\Event',
 		'File'      => 'Illuminate\Support\Facades\File',

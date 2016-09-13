@@ -20,4 +20,4 @@ Route::controllers([
 	'password' => 'Auth\PasswordController',
 ]);
 
-Route::resource('tags', 'TagsController', ['only' => [ 'index', 'show' ]]);
+Route::resource('/api/tags', 'TagController', ['only' => [ 'index', 'show' ]]);
