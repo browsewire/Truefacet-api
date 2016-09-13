@@ -1,0 +1,589 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Class CatalogCategoryFlatStore2
+ */
+class CatalogCategoryFlatStore2 extends Model
+{
+    protected $table = 'catalog_category_flat_store_2';
+
+    protected $primaryKey = 'entity_id';
+
+	public $timestamps = true;
+
+    protected $fillable = [
+        'parent_id',
+        'path',
+        'position',
+        'level',
+        'children_count',
+        'store_id',
+        'all_children',
+        'available_sort_by',
+        'children',
+        'custom_apply_to_products',
+        'custom_design',
+        'custom_design_from',
+        'custom_design_to',
+        'custom_layout_update',
+        'custom_use_parent_settings',
+        'default_sort_by',
+        'description',
+        'display_mode',
+        'filter_price_range',
+        'image',
+        'include_in_menu',
+        'is_active',
+        'is_anchor',
+        'landing_page',
+        'meta_description',
+        'meta_keywords',
+        'meta_title',
+        'name',
+        'page_layout',
+        'path_in_store',
+        'thumbnail',
+        'url_key',
+        'url_path'
+    ];
+
+    protected $guarded = [];
+
+    
+	/**
+	 * @return mixed
+	 */
+	public function getParentId() {
+		return $this->parent_id;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getPath() {
+		return $this->path;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getPosition() {
+		return $this->position;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getLevel() {
+		return $this->level;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getChildrenCount() {
+		return $this->children_count;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getStoreId() {
+		return $this->store_id;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getAllChildren() {
+		return $this->all_children;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getAvailableSortBy() {
+		return $this->available_sort_by;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getChildren() {
+		return $this->children;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getCustomApplyToProducts() {
+		return $this->custom_apply_to_products;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getCustomDesign() {
+		return $this->custom_design;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getCustomDesignFrom() {
+		return $this->custom_design_from;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getCustomDesignTo() {
+		return $this->custom_design_to;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getCustomLayoutUpdate() {
+		return $this->custom_layout_update;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getCustomUseParentSettings() {
+		return $this->custom_use_parent_settings;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getDefaultSortBy() {
+		return $this->default_sort_by;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getDescription() {
+		return $this->description;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getDisplayMode() {
+		return $this->display_mode;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getFilterPriceRange() {
+		return $this->filter_price_range;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getImage() {
+		return $this->image;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getIncludeInMenu() {
+		return $this->include_in_menu;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getIsActive() {
+		return $this->is_active;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getIsAnchor() {
+		return $this->is_anchor;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getLandingPage() {
+		return $this->landing_page;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getMetaDescription() {
+		return $this->meta_description;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getMetaKeywords() {
+		return $this->meta_keywords;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getMetaTitle() {
+		return $this->meta_title;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getName() {
+		return $this->name;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getPageLayout() {
+		return $this->page_layout;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getPathInStore() {
+		return $this->path_in_store;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getThumbnail() {
+		return $this->thumbnail;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getUrlKey() {
+		return $this->url_key;
+	}
+
+	/**
+	 * @return mixed
+	 */
+	public function getUrlPath() {
+		return $this->url_path;
+	}
+
+
+    
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setParentId($value) {
+		$this->parent_id = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setPath($value) {
+		$this->path = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setPosition($value) {
+		$this->position = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setLevel($value) {
+		$this->level = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setChildrenCount($value) {
+		$this->children_count = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setStoreId($value) {
+		$this->store_id = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setAllChildren($value) {
+		$this->all_children = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setAvailableSortBy($value) {
+		$this->available_sort_by = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setChildren($value) {
+		$this->children = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setCustomApplyToProducts($value) {
+		$this->custom_apply_to_products = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setCustomDesign($value) {
+		$this->custom_design = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setCustomDesignFrom($value) {
+		$this->custom_design_from = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setCustomDesignTo($value) {
+		$this->custom_design_to = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setCustomLayoutUpdate($value) {
+		$this->custom_layout_update = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setCustomUseParentSettings($value) {
+		$this->custom_use_parent_settings = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setDefaultSortBy($value) {
+		$this->default_sort_by = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setDescription($value) {
+		$this->description = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setDisplayMode($value) {
+		$this->display_mode = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setFilterPriceRange($value) {
+		$this->filter_price_range = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setImage($value) {
+		$this->image = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setIncludeInMenu($value) {
+		$this->include_in_menu = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setIsActive($value) {
+		$this->is_active = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setIsAnchor($value) {
+		$this->is_anchor = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setLandingPage($value) {
+		$this->landing_page = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setMetaDescription($value) {
+		$this->meta_description = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setMetaKeywords($value) {
+		$this->meta_keywords = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setMetaTitle($value) {
+		$this->meta_title = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setName($value) {
+		$this->name = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setPageLayout($value) {
+		$this->page_layout = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setPathInStore($value) {
+		$this->path_in_store = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setThumbnail($value) {
+		$this->thumbnail = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setUrlKey($value) {
+		$this->url_key = $value;
+		return $this;
+	}
+
+	/**
+	 * @param $value
+	 * @return $this
+	 */
+	public function setUrlPath($value) {
+		$this->url_path = $value;
+		return $this;
+	}
+
+
+
+}
