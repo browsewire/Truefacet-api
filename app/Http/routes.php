@@ -21,3 +21,4 @@ Route::controllers([
 ]);
 
 Route::resource('/api/tags', 'TagController', ['only' => [ 'index', 'show' ]]);
+Route::resource('/api/tags/search', 'SearchTagController', ['only' => [ 'index', 'show' ]]);

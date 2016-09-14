@@ -25,8 +25,10 @@ class AppServiceProvider extends ServiceProvider {
 	 */
 	public function register()
 	{
-		if ($this->app->environment() == 'local') {
+		if ($this->app->environment() === 'local') {
 			$this->app->register('Iber\Generator\ModelGeneratorProvider');
+            // IntelliJ support for facades
+            $this->app->register(\Barryvdh\LaravelIdeHelper\IdeHelperServiceProvider::class);
 		}
 
 		$this->app->bind(
