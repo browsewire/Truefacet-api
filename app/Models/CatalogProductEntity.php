@@ -1,19 +1,33 @@
 <?php
 
 namespace App\Models;
-
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Class CatalogProductEntity
+ *
+ * Models all products
+ *
+ * @property int entity_type_id
+ * @property int attribute_set_id
+ * @property string type_id
+ * @property string sku
+ * @property int has_options
+ * @property int required_options
+ *
+ * Dynamic Properties
+ *
+ * @property Collection $text
  */
-class CatalogProductEntity extends Model
+class CatalogProductEntity extends MagentoModel
 {
     protected $table = 'catalog_product_entity';
-
     protected $primaryKey = 'entity_id';
 
+    protected static $entityTypeCode = 'catalog_product';
+
 	public $timestamps = true;
+
 
     protected $fillable = [
         'entity_type_id',
@@ -26,105 +40,10 @@ class CatalogProductEntity extends Model
 
     protected $guarded = [];
 
-    
-	/**
-	 * @return mixed
-	 */
-	public function getEntityTypeId() {
-		return $this->entity_type_id;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getAttributeSetId() {
-		return $this->attribute_set_id;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getTypeId() {
-		return $this->type_id;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getSku() {
-		return $this->sku;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getHasOptions() {
-		return $this->has_options;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getRequiredOptions() {
-		return $this->required_options;
-	}
-
-
-    
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setEntityTypeId($value) {
-		$this->entity_type_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setAttributeSetId($value) {
-		$this->attribute_set_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setTypeId($value) {
-		$this->type_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setSku($value) {
-		$this->sku = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setHasOptions($value) {
-		$this->has_options = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setRequiredOptions($value) {
-		$this->required_options = $value;
-		return $this;
-	}
-
-
-
+    /**
+     * Text for this product. Usually has two strings, one for each attribute
+     */
+    public function text(){
+        return $this->hasMany('App\Models\CatalogProductEntityText', 'entity_id', 'entity_id');
+    }
 }

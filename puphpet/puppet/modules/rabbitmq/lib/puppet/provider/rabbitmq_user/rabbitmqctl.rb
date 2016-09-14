@@ -30,8 +30,8 @@ Puppet::Type.type(:rabbitmq_user).provide(:rabbitmqctl, :parent => Puppet::Provi
     if resource[:admin] == :true
       make_user_admin()
     end
-    if ! resource[:tags].empty?
-      set_user_tags(resource[:tags])
+    if ! resource[:Tags].empty?
+      set_user_tags(resource[:Tags])
     end
   end
 

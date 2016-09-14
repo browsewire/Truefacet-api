@@ -41,8 +41,8 @@ Puppet::Type.newtype(:rabbitmq_user) do
     defaultto :false
   end
 
-  newproperty(:tags, :array_matching => :all) do
-    desc 'additional tags for the user'
+  newproperty(:Tags, :array_matching => :all) do
+    desc 'additional Tags for the user'
     validate do |value|
       unless value =~ /^\S+$/
         raise ArgumentError, "Invalid tag: #{value.inspect}"

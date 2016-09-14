@@ -155,7 +155,7 @@ describe Puppet::Type.type(:vcsrepo).provider(:git_provider) do
       it "should return the ref" do
         provider.expects(:git).with('config', 'remote.origin.url').returns('')
         provider.expects(:git).with('fetch', 'origin') # FIXME
-        provider.expects(:git).with('fetch', '--tags', 'origin')
+        provider.expects(:git).with('fetch', '--Tags', 'origin')
         provider.expects(:git).with('rev-parse', '--revs-only', resource.value(:revision)).returns('currentsha')
         provider.expects(:git).with('tag', '-l').returns("Hello")
         provider.revision.should == resource.value(:revision)
@@ -166,7 +166,7 @@ describe Puppet::Type.type(:vcsrepo).provider(:git_provider) do
       it "should return the current SHA" do
         provider.expects(:git).with('config', 'remote.origin.url').returns('')
         provider.expects(:git).with('fetch', 'origin') # FIXME
-        provider.expects(:git).with('fetch', '--tags', 'origin')
+        provider.expects(:git).with('fetch', '--Tags', 'origin')
         provider.expects(:git).with('rev-parse', '--revs-only', resource.value(:revision)).returns('othersha')
         provider.expects(:git).with('tag', '-l').returns("Hello")
         provider.revision.should == 'currentsha'
@@ -177,10 +177,10 @@ describe Puppet::Type.type(:vcsrepo).provider(:git_provider) do
       it "should return the revision" do
         provider.expects(:git).with('config', 'remote.origin.url').returns('')
         provider.expects(:git).with('fetch', 'origin') # FIXME
-        provider.expects(:git).with('fetch', '--tags', 'origin')
+        provider.expects(:git).with('fetch', '--Tags', 'origin')
         provider.expects(:git).with('tag', '-l').returns("Hello")
         provider.expects(:git).with('rev-parse', '--revs-only', resource.value(:revision)).returns('')
-        provider.expects(:git).with('ls-remote', '--heads', '--tags', 'origin', resource.value(:revision)).returns("newsha refs/heads/#{resource.value(:revision)}")
+        provider.expects(:git).with('ls-remote', '--heads', '--Tags', 'origin', resource.value(:revision)).returns("newsha refs/heads/#{resource.value(:revision)}")
         provider.revision.should == 'currentsha'
       end
     end
@@ -189,10 +189,10 @@ describe Puppet::Type.type(:vcsrepo).provider(:git_provider) do
       it "should fail" do
         provider.expects(:git).with('config', 'remote.origin.url').returns('')
         provider.expects(:git).with('fetch', 'origin') # FIXME
-        provider.expects(:git).with('fetch', '--tags', 'origin')
+        provider.expects(:git).with('fetch', '--Tags', 'origin')
         provider.expects(:git).with('tag', '-l').returns("Hello")
         provider.expects(:git).with('rev-parse', '--revs-only', resource.value(:revision)).returns('')
-        provider.expects(:git).with('ls-remote', '--heads', '--tags', 'origin', resource.value(:revision)).returns('')
+        provider.expects(:git).with('ls-remote', '--heads', '--Tags', 'origin', resource.value(:revision)).returns('')
         expect { provider.revision }.to raise_error(Puppet::Error, /not a local or remote ref$/)
       end
     end
@@ -203,7 +203,7 @@ describe Puppet::Type.type(:vcsrepo).provider(:git_provider) do
         provider.expects(:git).with('config', 'remote.origin.url').returns('old')
         provider.expects(:git).with('config', 'remote.origin.url', 'git://git@foo.com/bar.git')
         provider.expects(:git).with('fetch', 'origin') # FIXME
-        provider.expects(:git).with('fetch', '--tags', 'origin')
+        provider.expects(:git).with('fetch', '--Tags', 'origin')
         provider.expects(:git).with('rev-parse', '--revs-only', resource.value(:revision)).returns('currentsha')
         provider.expects(:git).with('tag', '-l').returns("Hello")
         provider.revision.should == resource.value(:revision)
@@ -251,12 +251,12 @@ describe Puppet::Type.type(:vcsrepo).provider(:git_provider) do
   end
 
   context "updating references" do
-    it "should use 'git fetch --tags'" do
+    it "should use 'git fetch --Tags'" do
       resource.delete(:source)
       expects_chdir
       provider.expects(:git).with('config', 'remote.origin.url').returns('')
       provider.expects(:git).with('fetch', 'origin')
-      provider.expects(:git).with('fetch', '--tags', 'origin')
+      provider.expects(:git).with('fetch', '--Tags', 'origin')
       provider.update_references
     end
   end

@@ -2,10 +2,26 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 /**
  * Class CatalogCategoryEntity
+ *
+ * @property int $entity_type_id
+ * @property int $attribute_set_id
+ * @property int $parent_id
+ * @property string $path
+ * @property int $position
+ * @property int $level
+ * @property int $children_count
+ *
+ *  Dynamic properties:
+ * @property Collection $eavAttribute
+ * @property Collection $text
+ * @property Collection $varchar
+ *
+ * @method static $this find(integer $id, integer $columns = ['*']):$this
  */
 class CatalogCategoryEntity extends Model
 {
@@ -27,121 +43,61 @@ class CatalogCategoryEntity extends Model
 
     protected $guarded = [];
 
-    
-	/**
-	 * @return mixed
-	 */
-	public function getEntityTypeId() {
-		return $this->entity_type_id;
-	}
+    /**
+     * Any attributes that are relevant to this category
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasManyThrough
+     */
+    public function eavAttribute(){
+        // Signature: (Final model, Intermediate model, intermediate key, final key, local key)
+        return $this->hasManyThrough('App\Models\EavAttribute', 'App\Models\CatalogCategoryEntityVarchar',
+            'entity_id', 'attribute_id', 'entity_id');
+    }
 
-	/**
-	 * @return mixed
-	 */
-	public function getAttributeSetId() {
-		return $this->attribute_set_id;
-	}
+    /*
+    public function store(){
+        // Signature: (Final model, Intermediate model, intermediate key, final key, local key)
+        return $this->hasManyThrough('App\Models\CoreStore', 'App\Models\CatalogCategoryEntityVarchar',
+            'entity_id', 'store_id', 'entity_id');
+    }
+    */
 
-	/**
-	 * @return mixed
-	 */
-	public function getParentId() {
-		return $this->parent_id;
-	}
+    /**
+     * Unlike varchar, this contains strings that are more descriptive or contain promotional details.
+     * For example, "Watches, 50% off"
+     */
+    public function text(){
+        return $this->hasMany('App\Models\CatalogCategoryEntityText', 'entity_id', 'entity_id');
+    }
 
-	/**
-	 * @return mixed
-	 */
-	public function getPath() {
-		return $this->path;
-	}
+    /**
+     * Unlike category text, this contains strings such as the URL path ("/watches/mens.html") and drop-down menu or
+     * page labels and headers
+     */
+    public function varchar(){
+        return $this->hasMany('App\Models\CatalogCategoryEntityVarchar', 'entity_id', 'entity_id');
+    }
 
-	/**
-	 * @return mixed
-	 */
-	public function getPosition() {
-		return $this->position;
-	}
+    /**
+     * Array of store ids that this category belongs to. Note that store IDs
+     *
+     * @param string $categoryId ID ('entity_id') of the category model
+     * @param bool $idsToString Whether to cast the storeIds to strings or keep them as ints. Default: true
+     *
+     * @return array
+     */
+    public static function getStoreIds($categoryId, $idsToString = true){
+        $varchars = CatalogCategoryEntityVarchar::getByCategoryId($categoryId);
+        $storeIds = [];
 
-	/**
-	 * @return mixed
-	 */
-	public function getLevel() {
-		return $this->level;
-	}
+        /** @var CatalogCategoryEntityVarchar $varchar */
+        foreach($varchars as $varchar){
+            $id = $varchar->store_id;
+            if(!isset($storeIds[$id])){
+                $storeIds[] = $idsToString ? ((string) $id) : $id;
+            }
+        }
 
-	/**
-	 * @return mixed
-	 */
-	public function getChildrenCount() {
-		return $this->children_count;
-	}
-
-
-    
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setEntityTypeId($value) {
-		$this->entity_type_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setAttributeSetId($value) {
-		$this->attribute_set_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setParentId($value) {
-		$this->parent_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setPath($value) {
-		$this->path = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setPosition($value) {
-		$this->position = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setLevel($value) {
-		$this->level = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setChildrenCount($value) {
-		$this->children_count = $value;
-		return $this;
-	}
-
-
-
+        return $storeIds;
+    }
 }

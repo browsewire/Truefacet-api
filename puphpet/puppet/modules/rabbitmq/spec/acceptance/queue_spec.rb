@@ -20,7 +20,7 @@ describe 'rabbitmq binding:' do
       rabbitmq_user { 'dan':
         admin    => true,
         password => 'bar',
-        tags     => ['monitoring', 'tag1'],
+        Tags     => ['monitoring', 'tag1'],
       } ->
       
       rabbitmq_user_permissions { 'dan@host1':
@@ -96,7 +96,7 @@ describe 'rabbitmq binding:' do
       rabbitmq_user { 'dan':
         admin    => true,
         password => 'bar',
-        tags     => ['monitoring', 'tag1'],
+        Tags     => ['monitoring', 'tag1'],
       } ->
       
       rabbitmq_user_permissions { 'dan@host2':

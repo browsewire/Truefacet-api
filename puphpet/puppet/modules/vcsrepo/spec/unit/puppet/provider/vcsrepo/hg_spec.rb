@@ -66,7 +66,7 @@ describe Puppet::Type.type(:vcsrepo).provider(:hg) do
     context "when given a non-SHA as the resource revision" do
       before do
         provider.expects(:hg).with('parents').returns(fixture(:hg_parents))
-        provider.expects(:hg).with('tags').returns(fixture(:hg_tags))
+        provider.expects(:hg).with('Tags').returns(fixture(:hg_tags))
       end
 
       context "when its SHA is not different than the current SHA" do
@@ -91,7 +91,7 @@ describe Puppet::Type.type(:vcsrepo).provider(:hg) do
       context "when it is the same as the current SHA", :resource => {:revision => '34e6012c783a'} do
         it "should return it" do
           resource[:revision] = '34e6012c783a'
-          provider.expects(:hg).with('tags').returns(fixture(:hg_tags))
+          provider.expects(:hg).with('Tags').returns(fixture(:hg_tags))
           provider.revision.should == resource.value(:revision)
         end
       end
@@ -99,7 +99,7 @@ describe Puppet::Type.type(:vcsrepo).provider(:hg) do
       context "when it is not the same as the current SHA", :resource => {:revision => 'not-the-same'} do
         it "should return the current SHA" do
           resource[:revision] = 'not-the-same'
-          provider.expects(:hg).with('tags').returns(fixture(:hg_tags))
+          provider.expects(:hg).with('Tags').returns(fixture(:hg_tags))
           provider.revision.should == '34e6012c783a'
         end
       end

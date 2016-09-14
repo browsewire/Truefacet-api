@@ -143,6 +143,7 @@ return [
 		'App\Providers\BusServiceProvider',
 		'App\Providers\ConfigServiceProvider',
 		'App\Providers\EventServiceProvider',
+        'App\Providers\ElasticSearchServiceProvider',
 		'App\Providers\RouteServiceProvider',
 
         /*
@@ -150,7 +151,7 @@ return [
          */
         'Way\Generators\GeneratorsServiceProvider',
         'Xethron\MigrationsGenerator\MigrationsGeneratorServiceProvider',
-        'Cviebrock\LaravelElasticsearch\ServiceProvider'
+        'Cviebrock\LaravelElasticsearch\ServiceProvider',
 	],
 
 	/*

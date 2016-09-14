@@ -92,7 +92,7 @@ EOT
     @provider.expects(:rabbitmqctl).with('set_user_tags', 'foo', ['administrator'])
     @provider.admin=:true
   end
-  it 'should not interfere with existing tags on the user when setting admin value' do
+  it 'should not interfere with existing Tags on the user when setting admin value' do
     @provider.expects(:rabbitmqctl).with('-q', 'list_users').returns <<-EOT
 foo   [bar, baz]
 icinga  [monitoring]
@@ -111,7 +111,7 @@ EOT
     @provider.expects(:rabbitmqctl).with('set_user_tags', 'foo', [])
     @provider.admin=:false
   end
-  it 'should not interfere with existing tags on the user when unsetting admin value' do
+  it 'should not interfere with existing Tags on the user when unsetting admin value' do
     @provider.expects(:rabbitmqctl).with('-q', 'list_users').returns <<-EOT
 foo   [administrator, bar, baz]
 icinga  [monitoring]
@@ -122,7 +122,7 @@ EOT
     @provider.admin=:false
   end
 
-  it 'should clear all tags on existing user' do
+  it 'should clear all Tags on existing user' do
     @provider.expects(:rabbitmqctl).with('-q', 'list_users').returns <<-EOT
 one [administrator]
 foo [tag1,tag2]
@@ -134,7 +134,7 @@ EOT
     @provider.tags=[]
   end
 
-  it 'should set multiple tags' do
+  it 'should set multiple Tags' do
     @provider.expects(:rabbitmqctl).with('-q', 'list_users').returns <<-EOT
 one [administrator]
 foo []
@@ -146,7 +146,7 @@ EOT
     @provider.tags=['tag1','tag2']
   end
 
-  it 'should clear tags while keep admin tag' do
+  it 'should clear Tags while keep admin tag' do
     @resource[:admin]  = true
     @provider.expects(:rabbitmqctl).with('-q', 'list_users').returns <<-EOT
 one [administrator]
@@ -159,7 +159,7 @@ EOT
     @provider.tags=[]
   end
 
-  it 'should change tags while keep admin tag' do
+  it 'should change Tags while keep admin tag' do
     @resource[:admin]  = true
     @provider.expects(:rabbitmqctl).with('-q', 'list_users').returns <<-EOT
 one [administrator]
@@ -172,8 +172,8 @@ EOT
     @provider.tags=['tag1','tag7','tag3']
   end
 
-  it 'should create user with tags and without admin' do
-    @resource[:tags] = [ "tag1", "tag2" ]
+  it 'should create user with Tags and without admin' do
+    @resource[:Tags] = ["tag1", "tag2" ]
     @provider.expects(:rabbitmqctl).with('add_user', 'foo', 'bar')
     @provider.expects(:rabbitmqctl).with('set_user_tags', 'foo', ["tag1","tag2"])
     @provider.expects(:rabbitmqctl).with('-q', 'list_users').returns <<-EOT
@@ -182,8 +182,8 @@ EOT
     @provider.create
   end
 
-  it 'should create user with tags and with admin' do
-    @resource[:tags] = [ "tag1", "tag2" ]
+  it 'should create user with Tags and with admin' do
+    @resource[:Tags] = ["tag1", "tag2" ]
     @resource[:admin]  = true
     @provider.expects(:rabbitmqctl).with('add_user', 'foo', 'bar')
     @provider.expects(:rabbitmqctl).with('-q', 'list_users').twice.returns <<-EOT
@@ -194,8 +194,8 @@ EOT
     @provider.create
   end
 
-  it 'should not return the administrator tag in tags for admins' do
-    @resource[:tags] = []
+  it 'should not return the administrator tag in Tags for admins' do
+    @resource[:Tags] = []
     @resource[:admin]  = true
     @provider.expects(:rabbitmqctl).with('-q', 'list_users').returns <<-EOT
 foo [administrator]
@@ -205,7 +205,7 @@ EOT
 
   it 'should return the administrator tag for non-admins' do
     # this should not happen though.
-    @resource[:tags] = []
+    @resource[:Tags] = []
     @resource[:admin]  = :false
     @provider.expects(:rabbitmqctl).with('-q', 'list_users').returns <<-EOT
 foo [administrator]

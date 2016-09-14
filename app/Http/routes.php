@@ -20,15 +20,28 @@ Route::controllers([
 	'password' => 'Auth\PasswordController',
 ]);
 
+$apiPrefix = 'api';
+
+
 /**
  * Products
  */
-Route::resource('/api/product/search', 'ProductSearchController', ['only' => [ 'index', 'show' ]]);
-Route::resource('/api/products', 'ProductsController', ['only' => [ 'index', 'show' ]]);
+$namespace = 'Models\\Products';
+$modelName = 'products';
+Route::get("/$apiPrefix/$modelName/search", "$namespace\\ProductsSearchController@search");
+Route::resource("/$apiPrefix/$modelName", "$namespace\\ProductsController", ['only' => [ 'index', 'show' ]]);
 
 /**
  * Tags
  */
-Route::resource('/api/tags/search', 'TagsSearchController', ['only' => [ 'index', 'show' ]]);
-Route::resource('/api/tags', 'TagsController', ['only' => [ 'index', 'show' ]]);
+$namespace = 'Models\\Tags';
+$modelName = 'tags';
+Route::get("/$apiPrefix/$modelName/search", "$namespace\\TagsSearchController@search");
+Route::resource("/$apiPrefix/$modelName", "$namespace\\TagsController", ['only' => [ 'index', 'show' ]]);
 
+/**
+ * Search
+ */
+
+$namespace = 'ElasticSearch';
+Route::get("/$apiPrefix/query", "$namespace\\ElasticSearchController@query");

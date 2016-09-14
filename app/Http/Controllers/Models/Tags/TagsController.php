@@ -1,4 +1,4 @@
-<?php namespace App\Http\Controllers\Models;
+<?php namespace App\Http\Controllers\Models\Tags;
 
 use App\Http\Controllers\Controller;
 use App\Models\Tag;
@@ -6,7 +6,7 @@ use App\Models\Tag;
 class TagsController extends Controller {
 
     /**
-     * Show all tags
+     * Show all Tags
      *
      */
     public function index()
@@ -14,7 +14,7 @@ class TagsController extends Controller {
         $tags = Tag::all();
 
         $data = [
-            "tags" => $tags
+            "Tags" => $tags
         ];
 
         return $data;

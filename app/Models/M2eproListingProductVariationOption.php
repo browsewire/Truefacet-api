@@ -51,7 +51,7 @@ class M2eproListingProductVariationOption extends Model
 	/**
 	 * @return mixed
 	 */
-	public function getAttribute() {
+	public function getAttributeCol() {
 		return $this->attribute;
 	}
 
@@ -116,7 +116,7 @@ class M2eproListingProductVariationOption extends Model
 	 * @param $value
 	 * @return $this
 	 */
-	public function setAttribute($value) {
+	public function setAttributeCol($value) {
 		$this->attribute = $value;
 		return $this;
 	}

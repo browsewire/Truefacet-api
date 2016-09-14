@@ -6,6 +6,15 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Class EavAttributeOption
+ *
+ * One or many (usually many) options that belong to an attribute. Example:
+ *
+ *      attribute: gender
+ *      options: "Mens", "Womens", "Unisex"
+ *
+ * @property-read int option_id
+ * @property int attribute_id
+ * @property int sort_order
  */
 class EavAttributeOption extends Model
 {
@@ -22,41 +31,11 @@ class EavAttributeOption extends Model
 
     protected $guarded = [];
 
-    
-	/**
-	 * @return mixed
-	 */
-	public function getAttributeId() {
-		return $this->attribute_id;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getSortOrder() {
-		return $this->sort_order;
-	}
-
-
-    
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setAttributeId($value) {
-		$this->attribute_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setSortOrder($value) {
-		$this->sort_order = $value;
-		return $this;
-	}
-
-
+    /**
+     * @return EavAttribute
+     */
+    public function eavAttribute(){
+        return $this->belongsTo('App\Models\EavAttribute', 'attribute_id', 'attribute_id');
+    }
 
 }

@@ -61,12 +61,12 @@ Puppet::Type.type(:vcsrepo).provide(:git, :parent => Puppet::Provider::Vcsrepo) 
       if canonical.empty?
         # git rev-parse executed properly but didn't find the ref;
         # look for it in the remote
-        remote_ref = at_path { git_with_identity('ls-remote', '--heads', '--tags', @resource.value(:remote), @resource.value(:revision)).chomp }
+        remote_ref = at_path { git_with_identity('ls-remote', '--heads', '--Tags', @resource.value(:remote), @resource.value(:revision)).chomp }
         if remote_ref.empty?
           fail("#{@resource.value(:revision)} is not a local or remote ref")
         end
 
-        # $ git ls-remote --heads --tags origin feature/cvs
+        # $ git ls-remote --heads --Tags origin feature/cvs
         # 7d4244b35e72904e30130cad6d2258f901c16f1a	refs/heads/feature/cvs
         canonical = remote_ref.split.first
       end
@@ -119,7 +119,7 @@ Puppet::Type.type(:vcsrepo).provide(:git, :parent => Puppet::Provider::Vcsrepo) 
     at_path do
       update_remote_origin_url
       git_with_identity('fetch', @resource.value(:remote))
-      git_with_identity('fetch', '--tags', @resource.value(:remote))
+      git_with_identity('fetch', '--Tags', @resource.value(:remote))
       update_owner_and_excludes
     end
   end
@@ -273,7 +273,7 @@ Puppet::Type.type(:vcsrepo).provide(:git, :parent => Puppet::Provider::Vcsrepo) 
     at_path do
       update_remote_origin_url
       git_with_identity('fetch', @resource.value(:remote))
-      git_with_identity('fetch', '--tags', @resource.value(:remote))
+      git_with_identity('fetch', '--Tags', @resource.value(:remote))
     end
     current = at_path { git_with_identity('rev-parse', rev).strip }
     if @resource.value(:revision)

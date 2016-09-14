@@ -17,7 +17,7 @@ Puppet::Type.newtype(:vcsrepo) do
 
   feature :reference_tracking,
           "The provider supports tracking revision references that can change
-           over time (eg, some VCS tags and branch names)"
+           over time (eg, some VCS Tags and branch names)"
 
   feature :ssh_identity,
           "The provider supports a configurable SSH identity file"

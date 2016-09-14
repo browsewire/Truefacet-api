@@ -6,6 +6,15 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Class CatalogCategoryEntityText
+ *
+ * Strings that are more of descriptions for a category. For example, "Watches, 50% off"
+ *
+ *
+ * @property int entity_type_id
+ * @property int attribute_id
+ * @property int store_id
+ * @property int entity_id
+ * @property string value
  */
 class CatalogCategoryEntityText extends Model
 {
@@ -25,89 +34,11 @@ class CatalogCategoryEntityText extends Model
 
     protected $guarded = [];
 
-    
-	/**
-	 * @return mixed
-	 */
-	public function getEntityTypeId() {
-		return $this->entity_type_id;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getAttributeId() {
-		return $this->attribute_id;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getStoreId() {
-		return $this->store_id;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getEntityId() {
-		return $this->entity_id;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getValue() {
-		return $this->value;
-	}
-
-
-    
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setEntityTypeId($value) {
-		$this->entity_type_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setAttributeId($value) {
-		$this->attribute_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setStoreId($value) {
-		$this->store_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setEntityId($value) {
-		$this->entity_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setValue($value) {
-		$this->value = $value;
-		return $this;
-	}
-
-
+    /**
+     * @return CatalogCategoryEntity
+     */
+    public function category(){
+        return $this->belongsTo('App\Models\CatalogCategoryEntity', 'entity_id', 'entity_id');
+    }
 
 }
