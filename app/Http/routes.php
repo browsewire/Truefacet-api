@@ -20,5 +20,15 @@ Route::controllers([
 	'password' => 'Auth\PasswordController',
 ]);
 
-Route::resource('/api/tags', 'TagController', ['only' => [ 'index', 'show' ]]);
-Route::resource('/api/tags/search', 'SearchTagController', ['only' => [ 'index', 'show' ]]);
+/**
+ * Products
+ */
+Route::resource('/api/product/search', 'ProductSearchController', ['only' => [ 'index', 'show' ]]);
+Route::resource('/api/products', 'ProductsController', ['only' => [ 'index', 'show' ]]);
+
+/**
+ * Tags
+ */
+Route::resource('/api/tags/search', 'TagsSearchController', ['only' => [ 'index', 'show' ]]);
+Route::resource('/api/tags', 'TagsController', ['only' => [ 'index', 'show' ]]);
+
