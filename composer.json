@@ -16,7 +16,8 @@
 		"xethron/migrations-generator": "dev-l5",
 		"way/generators": "dev-feature/laravel-five-stable",
 		"laravel/homestead": "^3.0",
-		"barryvdh/laravel-ide-helper": "^2.2"
+		"barryvdh/laravel-ide-helper": "^2.2",
+		"mockery/mockery": "^0.9.5"
 	},
 	"autoload": {
 		"classmap": [

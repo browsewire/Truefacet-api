@@ -2,9 +2,10 @@
 
 namespace App\Providers;
 
-use App\Services\ElasticSearchManager;
+use App\Models\ElasticSearch\Query;
 use App\Services\MagentoTranslator;
 use Illuminate\Support\ServiceProvider;
+use League\Flysystem\Exception;
 
 class ElasticSearchServiceProvider extends ServiceProvider
 {
@@ -27,12 +28,17 @@ class ElasticSearchServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-        $app->singleton('App\Services\ElasticSearchManager', function ($app) {
-            return new ElasticSearchManager();
-        });
+        $app->singleton('App\Services\MagentoTranslator', function ($app, array $params) {
+            if(!$params){
+                throw new Exception('Parameter required to create App\Services\MagentoTranslator');
+            }
 
-        $app->singleton('App\Services\MagentoTranslator', function ($app) {
-            return new MagentoTranslator();
+            $builder = $params[0];
+            if(!($builder instanceof Query)){
+                throw new Exception('First parameter must be an instance of '.get_class(new Query()));
+            }
+
+            return new MagentoTranslator($builder);
         });
     }
 }

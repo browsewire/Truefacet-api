@@ -1,11 +1,14 @@
 <?php namespace App\Http\Controllers\Models\Products;
 
+use App;
 use App\Http\Controllers\ElasticSearch\ElasticSearchController;
 use App\Models\CatalogCategoryEntity;
 use App\Models\EavAttribute;
 use App\Models\ElasticSearch\Query;
+use App\Services\MagentoTranslator;
 use Elasticsearch;
 use Illuminate\Http\Request;
+use PHPFluent\ElasticQueryBuilder\Term;
 use stdClass;
 
 class ProductsSearchController extends ElasticSearchController {
@@ -27,18 +30,25 @@ class ProductsSearchController extends ElasticSearchController {
         $categoryId = $request->input('categoryId');
         $inputs = $request->except('categoryId');
 
-        $storeIds = CatalogCategoryEntity::getStoreIds($categoryId);
 
         $builder = new Query();
-        $builder->setIndexAlias();
-        $builder->setType($this->getEntityType());
-        $builder->setCommonFilters($storeIds);
-        $builder->addMustFilter("categories", [$categoryId]);
+        $magentoTranslator = App::make('App\Services\MagentoTranslator', [$builder]);
+        $storeIds = $magentoTranslator->getStoreIds($categoryId);
 
+        // Set common search values, such as index name, type, store id, etc
+        $magentoTranslator->setCommonFilters($storeIds);
+        $builder->setSearchIndex(MagentoTranslator::INDEX_ALIAS);
+        $builder->setType($this->getEntityType());
+
+        // Request-specific filters
+
+        $builder->addMustFilter(new Term("categories", [$categoryId]));
         if($inputs){
-            $builder->setAttributeFilters($inputs);
+            $searchArray = $magentoTranslator->buildSearchArray($inputs);
+            $magentoTranslator->setAttributeFilters($searchArray);
         }
 
+        // Product-specific values
         $builder->body()->query()->filtered()->query()->bool()->must(
             [
                 "match_all" => new stdClass()
@@ -65,7 +75,8 @@ class ProductsSearchController extends ElasticSearchController {
         $results = $esClient->search($builder);
 
         return [
-            'data' => $results
+            'data' => $results,
+            'query' => (string) $builder // TODO jordan remove this
         ];
     }
 

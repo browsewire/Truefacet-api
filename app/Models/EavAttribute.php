@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Exceptions\Models\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Class EavAttribute
@@ -34,11 +36,7 @@ use Illuminate\Database\Eloquent\Model;
 class EavAttribute extends Model
 {
     protected $table = 'eav_attribute';
-
     protected $primaryKey = 'attribute_id';
-
-	public $timestamps = false;
-
     protected $fillable = [
         'entity_type_id',
         'attribute_code',
@@ -57,8 +55,8 @@ class EavAttribute extends Model
         'is_unique',
         'note'
     ];
-
     protected $guarded = [];
+    public $timestamps = false;
 
 	public function entityType(){
         return $this->belongsTo('App\Models\EavEntityType', 'entity_type_id', 'entity_type_id');
@@ -80,14 +78,17 @@ class EavAttribute extends Model
      *
      *      [
      *          ...,
-     *          "MENS" => 23
+     *          "MENS" => "23"
+     *          "CARTIER" => "876"
      *          ...,
      *      ]
      *
      *
      * @return array
+     *
+     * // TODO jordan the output of this should be cached
      */
-    public function getAttributeValuesMap(){
+    public function buildAttributeValuesMap(){
         $mappings = [];
         $optionValues = $this->optionValues;
 
@@ -100,11 +101,12 @@ class EavAttribute extends Model
     }
 
     /**
+     * Retrieves an EavAttribute by entity_code. The entity_code is used by Magento as URL params
+     *
      * @param $attributeCode
-     * @return EavAttribute|static
+     * @return EavAttribute
      */
     public static function getByCode($attributeCode){
         return EavAttribute::with('optionValues')->where('attribute_code', '=', $attributeCode)->firstOrFail();
     }
-
 }

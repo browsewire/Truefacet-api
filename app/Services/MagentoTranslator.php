@@ -1,28 +1,221 @@
 <?php namespace App\Services;
 
-use App\Models\CoreConfigData;
+use App\Exceptions\Models\ModelNotFoundException;
+use App\Models\CatalogCategoryEntityVarchar;
+use App\Models\EavAttribute;
+use App\Models\ElasticSearch\Query;
+use Exception;
+use PHPFluent\ElasticQueryBuilder\Term;
 
 /**
  * Class MagentoTranslator
- * TODO jordan prob don't need this
  *
  * @package App\Services
  */
 class MagentoTranslator {
+    /**
+     * @var array $attribValueIsRange Special case, where the value of the input parameter is actually a value range,
+     * rather than being an option ID or an option value
+     **/
+    public static $attribValueIsRange = 'price';
+
+    const INDEX_ALIAS = 'elasticsearch_brew';
+
+    const MAGENTO_PRODUCT_STATUS_1          = "1";
+    const MAGENTO_RANGE_DELIMITER           = '-';
+    const MAGENTO_VISIBILITY_NOT_VISIBLE    = "1";
+    const MAGENTO_VISIBILITY_IN_CATALOG     = "2";
+    const MAGENTO_VISIBILITY_IN_SEARCH      = "3";
+    const MAGENTO_VISIBILITY_BOTH           = "4";
+
+    const ES_BOOLTYPE_MUST                  = 'must';
+    const ES_BOOLTYPE_MUST_NOT              = 'must_not';
+    const ES_BOOLTYPE_SHOULD                = 'should';
+
+    /** @var Query $builder */
+    private $builder = null;
+
+    public function __construct(Query $builder)
+    {
+        $this->builder = $builder;
+    }
 
     /**
-     * Returns the ElasticSearch index alias
-     *
-     * @return string|null
+     * @return Query
      */
-    public function getStoreId(){
-        $config = CoreConfigData::where('path', '=', 'catalog/search/elasticsearch_alias')->get();
-
-        return count($config) ? $config[0] : null;
+    public function getQuery(){
+        return $this->builder;
     }
 
-    public function getCategoryId(){
+    /**
+     * @param Query $query
+     * @return Query
+     */
+    public function setQuery(Query $query){
+        $this->builder = $query;
 
+        return $this->builder;
     }
 
+    /**
+     * Given an input array of attribute codes => attribute option values, this will convert that array to something
+     * consumable by ElasticSearch by converting codes to IDs.
+     *
+     *      e.g., [ "gender" => ["Mens","Womens"] ] ==> [ "gender" => ["233","234"] ]
+     *
+     * Note that the IDs, even though they're numbers, are actually PHP strings
+     *
+     * @param array $attributes
+     *
+     * @return array
+     *
+     * @throws ModelNotFoundException
+     */
+    public function buildSearchArray(array $attributes){
+        // Output array
+        $searchArray = [];
+
+        foreach ($attributes as $attribCode => $attribOptionValues) {
+            $attribute = EavAttribute::getByCode($attribCode);
+            if($attribute){
+                // The code, which is the key of the URL param, like 'gender' or 'brand'
+                $attribCode = (string) $attribCode;
+                $searchArray[$attribCode] = [];
+                // Dictionary used to match option value to option ID
+                $optionValuesMap = $attribute->buildAttributeValuesMap();
+
+                foreach ($attribOptionValues as $attribValue){
+                    if($attribCode !== self::$attribValueIsRange){
+                        // When the attrib option value is found in the map, use the ID. If not found, just use the ID
+                        // This is necessary for certain attribs like 'color', which use the option_id instead of
+                        // the option's value
+                        if(array_key_exists($attribValue, $optionValuesMap)){
+                            $searchArray[$attribCode][] = (string) $optionValuesMap[$attribValue];
+                        }
+                        else{
+                            $searchArray[$attribCode][] = (string) $attribValue;
+                        }
+                    }
+                    else{
+                        $prices = explode(self::MAGENTO_RANGE_DELIMITER, $attribValue);
+                        $gte = $prices[0];
+                        $lte = isset($prices[1]) ? $prices[1] : null;
+
+                        // Returns a NEW query, that looks like: {"range":{"price":{"gte":7000,"lte":9000}}}
+                        $range = Query::createRange($attribCode, $gte, null, $lte);
+
+                        $searchArray[$attribCode][] = $range;
+                    }
+                }
+            }
+            else{
+                throw new ModelNotFoundException(get_called_class(), "Has entity_code of $attribCode");
+            }
+        }
+
+        return $searchArray;
+    }
+
+    /**
+     * Given a URL param's value from Magento, turn it into an ElasticSearch range query
+     *
+     *      e.g. - price=7000-9000  ===> {"range":{"price":{"gte":7000,"lte":9000}}}
+     *
+     * @param string $key       The key of a URL param (eg, "price" in example above)
+     * @param string $value     The value of a URL param (eg, "7000-9000 in example above)
+     *
+     * @return Query
+     */
+    public function createRange($key, $value){
+        $values = explode(self::MAGENTO_RANGE_DELIMITER, $value);
+        $gte = $values[0];
+        $lte = isset($values[1]) ? $values[1] : null;
+
+        return Query::createRange($key, $gte, null, $lte);
+    }
+
+    /**
+     * Array of store ids that this category belongs to. Note that store IDs
+     *
+     * @param string $categoryId ID ('entity_id') of the category model
+     * @param bool $idsToString Whether to cast the storeIds to strings or keep them as ints. Default: true
+     *
+     * @return array
+     */
+    public function getStoreIds($categoryId, $idsToString = true){
+        $varchars = CatalogCategoryEntityVarchar::getByCategoryId($categoryId);
+        $storeIds = [];
+
+        /** @var CatalogCategoryEntityVarchar $varchar */
+        foreach($varchars as $varchar){
+            $id = $varchar->store_id;
+            if(!isset($storeIds[$id])){
+                $storeIds[] = $idsToString ? ((string) $id) : $id;
+            }
+        }
+
+        return $storeIds;
+    }
+
+    /**
+     * @param array $attributes     Associative array of attribute codes => option_value_ids. This should be the output
+     *                              of EavAttribute::buildSearchArray
+     * @param string $boolType      Type of Elasticsearch filter boolean.
+     *                              Accepted values are: "must", "should", "must not"
+     *
+     * @return Query
+     *
+     * @throws Exception When $boolType is not an accepted value
+     *
+     * @see EavAttribute::buildSearchArray
+     */
+    public function setAttributeFilters(array $attributes, $boolType = self::ES_BOOLTYPE_MUST){
+        foreach ($attributes as $attribCode => $attribOptionValues) {
+            $filter = null;
+            if($attribCode !== self::$attribValueIsRange){
+                $filter = new Term($attribCode, $attribOptionValues);
+            }
+            else{
+                $filter = $attribOptionValues;
+            }
+
+
+            switch ($boolType){
+                case self::ES_BOOLTYPE_MUST:
+                    $this->builder->addMustFilter($filter);
+                    break;
+                case self::ES_BOOLTYPE_MUST_NOT:
+                    $this->builder->addMustNotFilter($filter);
+                    break;
+                case self::ES_BOOLTYPE_SHOULD:
+                    $this->builder->addShouldFilter($filter);
+                    break;
+                default:
+                    throw new Exception("'$boolType' is an unsupported ElasticSearch boolean type");
+            }
+        }
+
+        return $this->builder;
+    }
+
+    /**
+     * Sets the visibility, status, and storeID. These are filters that exist and/or have static values no matter the
+     * query.
+     *
+     * @param array $storeIds Store Ids to search on. Normally just "1", but sometimes both "1" and "0"
+     * @param array $visibility
+     * @param array $status
+     *
+     * @return Query
+     */
+    public function setCommonFilters(array $storeIds,
+                                     array $visibility = [self::MAGENTO_VISIBILITY_IN_CATALOG, self::MAGENTO_VISIBILITY_BOTH],
+                                     array $status = [self::MAGENTO_PRODUCT_STATUS_1]){
+
+        $this->builder->addMustFilter(new Term('visibility', $visibility));
+        $this->builder->addMustFilter(new Term('status', $status));
+        $this->builder->addMustFilter(new Term('store_id', $storeIds));
+
+        return $this->builder;
+    }
 }

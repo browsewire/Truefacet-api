@@ -2,27 +2,18 @@
 
 namespace App\Models\ElasticSearch;
 
-use App\Models\EavAttribute;
-use Exception;
 use PHPFluent\ElasticQueryBuilder\Term;
 use PHPFluent\ElasticQueryBuilder\Query as PHPFluentQuery;
+use Symfony\Component\Process\Exception\LogicException;
 
 /**
  * Class Query
  *
- * Used mainly to interface with Magento-created ElasticSearch indexes. As such, many of the functions here are rather
- * specific to how Magento and its smile-magento-elasticsearch plugin works
+ * Convenience functions to build ElasticSearch queries
  */
 class Query extends PHPFluentQuery
 {
-    const INDEX_ALIAS = 'elasticsearch_brew';
 
-    const MAGENTO_VISIBILITY_NOT_VISIBLE    = "1";
-    const MAGENTO_VISIBILITY_IN_CATALOG     = "2";
-    const MAGENTO_VISIBILITY_IN_SEARCH      = "3";
-    const MAGENTO_VISIBILITY_BOTH           = "4";
-
-    const MAGENTO_PRODUCT_STATUS_1          = "1";
 
     public function __call($field, $value)
     {
@@ -42,77 +33,14 @@ class Query extends PHPFluentQuery
     }
 
     /**
-     * @param array $attributes     Associative array of attribute codes => values. This is normally the parsed array
-     *                              from URL params
-     * @param string $boolType      Type of Elasticsearch filter boolean.
-     *                              Accepted values are: "must", "should", "must not"
+     * Sets index name of an ElasticSearch query. This value is defaulted to MagentoTranslator::INDEX_ALIAS
      *
-     * @throws Exception When $boolType is not an accepted value
-     */
-    public function setAttributeFilters(array $attributes, $boolType = 'must'){
-        foreach ($attributes as $attribName => $attribValueArray) {
-            $attribute = EavAttribute::getByCode($attribName);
-            if($attribute){
-                $optionValuesMap = $attribute->getAttributeValuesMap();
-
-                foreach ($attribValueArray as $attribValue){
-                    $optionId = $optionValuesMap[$attribValue];
-
-                    // TODO jordan Log error if value isn't found in mapping. Or just return error? Or both?
-                    switch ($boolType){
-                        case 'must':
-                            $this->addMustFilter($attribName, $optionId);
-                            break;
-                        case 'must_not':
-                            $this->addMustNotFilter($attribName, $optionId);
-                            break;
-                        case 'should':
-                            $this->addShouldFilter($attribName, $optionId);
-                            break;
-                        default:
-                            throw new Exception("'$boolType' is an unsupported ElasticSearch boolean type");
-                    }
-
-                }
-            }
-        }
-    }
-
-    /**
-     * Sets the visibility, status, and storeID. These are filters that exist and/or have static values no matter the
-     * query.
-     *
-     * @param array $storeIds An array of one or more store IDs
-     * @return Query $this This query at the root
-     */
-    public function setCommonFilters(array $storeIds){
-        $commonFilters = [
-            new Term('visibility', [self::MAGENTO_VISIBILITY_IN_CATALOG, self::MAGENTO_VISIBILITY_BOTH]),
-            new Term('status', [self::MAGENTO_PRODUCT_STATUS_1]),
-            new Term('store_id', $storeIds),
-        ];
-
-        $existingFilters = $this->body()->query()->filtered()->filter()->bool()->must();
-        if((array) $existingFilters === $existingFilters){
-            // If there's already filters, append
-            $this->body()->query()->filtered()->filter()->bool()->must(array_merge($existingFilters, $commonFilters));
-        }
-        else{
-            // if this node hasn't been set yet, set it
-            $this->body()->query()->filtered()->filter()->bool()->must($commonFilters);
-        }
-
-        return $this;
-    }
-
-    /**
-     * Sets index name of an ElasticSearch query. This value is defaulted to self::INDEX_ALIAS
-     * @param $indexAlias
+     * @param $indexName
      *
      * @return Query $this This query at the root
      */
-    public function setIndexAlias($indexAlias=self::INDEX_ALIAS){
-        $this->index($indexAlias);
+    public function setSearchIndex($indexName){
+        $this->index($indexName);
 
         return $this;
     }
@@ -132,18 +60,16 @@ class Query extends PHPFluentQuery
     }
 
     /**
-     * Adds a MUST filter to search fields (AND)
+     * Adds/Appends a MUST filter to search fields (AND)
      *
      * This is added in body->query->filtered->filter->bool->must[ "term" => [key=>value] ]
      *
-     * @param $key
-     * @param $value
+     * @param mixed $newFilter  Should be valid JSON, or something that can be json_encoded properly
+     * @param bool $replace     Set to true to replace any existing filters
      */
-    public function addMustFilter($key, $value){
-        $newFilter = new Term($key, $value);
-
+    public function addMustFilter($newFilter, $replace=false){
         $existingFilter = $this->body()->query()->filtered()->filter()->bool()->must();
-        if((array) $existingFilter === $existingFilter){
+        if(!$replace && ((array) $existingFilter === $existingFilter)){
             // If there's already filters, append
             array_push($existingFilter, $newFilter);
             $this->body()->query()->filtered()->filter()->bool()->must($existingFilter);
@@ -155,18 +81,16 @@ class Query extends PHPFluentQuery
     }
 
     /**
-     * Adds a MUST_NOT filter to search fields (NOT)
+     * Adds/Appends a MUST_NOT filter to search fields (NOT)
      *
      * This is added in body->query->filtered->filter->bool->must_not[ "term" => [key=>value] ]
      *
-     * @param $key
-     * @param $value
+     * @param mixed $newFilter  Should be valid JSON, or something that can be json_encoded properly
+     * @param bool $replace     Set to true to replace any existing filters
      */
-    public function addMustNotFilter($key, $value){
-        $newFilter = new Term($key, $value);
-
+    public function addMustNotFilter($newFilter, $replace=false){
         $existingFilter = $this->body()->query()->filtered()->filter()->bool()->must_not();
-        if((array) $existingFilter === $existingFilter){
+        if(!$replace && ((array) $existingFilter === $existingFilter)){
             // If there's already filters, append
             array_push($existingFilter, $newFilter);
             $this->body()->query()->filtered()->filter()->bool()->must_not($existingFilter);
@@ -178,20 +102,16 @@ class Query extends PHPFluentQuery
     }
 
     /**
-     * Adds a SHOULD filter to search fields (OR)
+     * Adds/Appends a SHOULD filter to search fields (OR)
      *
      * This is added in body->query->filtered->filter->bool->should[ "term" => [key=>value] ]
      *
-     * @param $key
-     * @param $value
+     * @param mixed $newFilter  Should be valid JSON, or something that can be json_encoded properly
+     * @param bool $replace     Set to true to replace any existing filters
      */
-    public function addShouldFilter($key, $value){
-
-        // OR
-        $newFilter = new Term($key, $value);
-
+    public function addShouldFilter($newFilter, $replace=false){
         $existingFilter = $this->body()->query()->filtered()->filter()->bool()->should();
-        if((array) $existingFilter === $existingFilter){
+        if(!$replace && ((array) $existingFilter === $existingFilter)){
             // If there's already filters, append
             array_push($existingFilter, $newFilter);
             $this->body()->query()->filtered()->filter()->bool()->should($existingFilter);
@@ -202,5 +122,41 @@ class Query extends PHPFluentQuery
         }
     }
 
+    /**
+     * Creates a range query. This is static as the range query is meant to be tacked onto somewhere else (like in a
+     * filter)
+     *
+     * @param string $fieldName
+     * @param int $gte
+     * @param int $gt
+     * @param int $lte
+     * @param int $lt
+     *
+     * @return Query
+     */
+    public static function createRange($fieldName, $gte=null, $gt=null, $lte=null, $lt=null){
+        if(is_null($gte) && is_null($gt) && is_null($lte) && is_null($lt)){
+            throw new LogicException("Should have at least one parameter non-null");
+        }
 
+        $query = new Query();
+
+        if($gte){
+            $query->range()->$fieldName()->gte($gte);
+        }
+
+        if($gt){
+            $query->range()->$fieldName()->gt($gt);
+        }
+
+        if($lte){
+            $query->range()->$fieldName()->lte($lte);
+        }
+
+        if($lt){
+            $query->range()->$fieldName()->lt($lt);
+        }
+
+        return $query;
+    }
 }
