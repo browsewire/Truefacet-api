@@ -75,8 +75,7 @@ class ProductsSearchController extends ElasticSearchController {
         $results = $esClient->search($builder);
 
         return [
-            'data' => $results,
-            'query' => (string) $builder // TODO jordan remove this
+            'data' => $results
         ];
     }
 

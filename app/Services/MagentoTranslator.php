@@ -76,7 +76,7 @@ class MagentoTranslator {
         $searchArray = [];
 
         foreach ($attributes as $attribCode => $attribOptionValues) {
-            $attribute = EavAttribute::getByCode($attribCode);
+            $attribute = EavAttribute::getByCode($attribCode, true);
             if($attribute){
                 // The code, which is the key of the URL param, like 'gender' or 'brand'
                 $attribCode = (string) $attribCode;

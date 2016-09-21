@@ -2,10 +2,9 @@
 
 namespace App\Models;
 
-use App\Exceptions\Models\ModelNotFoundException;
+use App\Models\Traits\Cacheable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Class EavAttribute
@@ -35,8 +34,16 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  */
 class EavAttribute extends Model
 {
+    use Cacheable;
+
+    /**
+     * @var string $redisPrimaryKey First part of the redis storage key
+     */
+    public static $redisPrimaryKey = 'eav_attribute';
+
     protected $table = 'eav_attribute';
     protected $primaryKey = 'attribute_id';
+
     protected $fillable = [
         'entity_type_id',
         'attribute_code',
@@ -85,17 +92,21 @@ class EavAttribute extends Model
      *
      *
      * @return array
-     *
-     * // TODO jordan the output of this should be cached
      */
     public function buildAttributeValuesMap(){
-        $mappings = [];
-        $optionValues = $this->optionValues;
+        $redisKey = self::$redisPrimaryKey.':'.$this->getKey().':'.'attributeValuesMap';
 
-        /** @var EavAttributeOptionValue $value */
-        foreach($optionValues as $value){
-            $mappings[$value->value] = $value->option_id;
-        }
+        $optionValues = $this->optionValues;
+        $mappings = static::getFromCacheOrSet($redisKey, function() use ($optionValues){
+            $mappings = [];
+
+            /** @var EavAttributeOptionValue $value */
+            foreach($optionValues as $value){
+                $mappings[$value->value] = $value->option_id;
+            }
+
+            return $mappings;
+        });
 
         return $mappings;
     }
@@ -103,10 +114,48 @@ class EavAttribute extends Model
     /**
      * Retrieves an EavAttribute by entity_code. The entity_code is used by Magento as URL params
      *
-     * @param $attributeCode
+     * @param string $attributeCode     The 'attribute_code' of the EavAttribute. Typically something like 'gender'
+     * @param bool $withOptionValues    When true, will eager-load any associated EavAttributeOptionValue objects along
+     *                                  with it. Default: false
+     *
      * @return EavAttribute
      */
-    public static function getByCode($attributeCode){
-        return EavAttribute::with('optionValues')->where('attribute_code', '=', $attributeCode)->firstOrFail();
+    public static function getByCode($attributeCode, $withOptionValues=false){
+        $colName = 'attribute_code';
+        $redisKey = self::$redisPrimaryKey.':'.$colName.':'.$attributeCode;
+
+        $value = self::getFromCacheOrSet($redisKey, function() use ($attributeCode, $withOptionValues){
+            $attribute = null;
+            if($withOptionValues){
+                $attribute = EavAttribute::with('optionValues')->where('attribute_code', '=', $attributeCode)->firstOrFail();
+            }
+            else{
+                $attribute = EavAttribute::where('attribute_code', '=', $attributeCode)->firstOrFail();
+            }
+
+            return $attribute;
+        });
+
+        return $value;
+//
+//        $cachedAttribute = Redis::get($redisKey);
+//        if($cachedAttribute){
+//            $cachedAttribute = unserialize($cachedAttribute);
+//            return $cachedAttribute;
+//        }
+//        else{
+//            $attribute = null;
+//            if($withOptionValues){
+//                $attribute = EavAttribute::with('optionValues')->where('attribute_code', '=', $attributeCode)->firstOrFail();
+//            }
+//            else{
+//                $attribute = EavAttribute::where('attribute_code', '=', $attributeCode)->firstOrFail();
+//            }
+//
+//            $attribute = serialize($attribute);
+//            Redis::set($redisKey, $attribute);
+//
+//            return $attribute;
+//        }
     }
 }

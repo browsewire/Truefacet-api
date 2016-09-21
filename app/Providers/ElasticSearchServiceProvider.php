@@ -32,11 +32,7 @@ class ElasticSearchServiceProvider extends ServiceProvider
             if(!$params){
                 throw new Exception('Parameter required to create App\Services\MagentoTranslator');
             }
-
             $builder = $params[0];
-            if(!($builder instanceof Query)){
-                throw new Exception('First parameter must be an instance of '.get_class(new Query()));
-            }
 
             return new MagentoTranslator($builder);
         });
