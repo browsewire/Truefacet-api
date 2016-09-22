@@ -27,6 +27,7 @@ class ProductsSearchController extends ElasticSearchController {
             parent::PARAM_NAME_CATEGORY_ID => 'required|integer',
             parent::PARAM_NAME_SIZE => 'integer',
             parent::PARAM_NAME_FROM => 'integer',
+            parent::PARAM_NAME_ORDER => 'in:'.parent::ORDER_BY_NEW_ARRIVAL.','.parent::ORDER_BY_PRICE_ASC.','.parent::ORDER_BY_PRICE_DESC
         ]);
 
         $inputs = $this->parseSearchInputs($request);
@@ -61,16 +62,7 @@ class ProductsSearchController extends ElasticSearchController {
         $builder->body()->query()->filtered()->filter()->bool()->_cache(true);
         $builder->body()->fields(["_source"]);
         $builder->body()->track_scores(true);
-        $builder->body()->sort(
-            [
-                "_score" => "desc",
-                "id" => [
-                    "order" => "desc",
-                    "missing" => "_last",
-                    "ignore_unmapped" => true
-                ]
-            ]
-        );
+        $builder->body()->sort( $this->getSearchSortOrder($request) );
         $builder->body()->from($from);
         $builder->body()->size($size);
 

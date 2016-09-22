@@ -58,10 +58,10 @@ class Handler extends ExceptionHandler {
             }
         }
 
-//        if((App::environment() === 'local' && getenv('APP_DEBUG')) &&
-//            (!$request->ajax() && !$request->wantsJson())){
-//            return parent::render($request, $e);
-//        }
+        if((App::environment() === 'local' && getenv('APP_DEBUG')) &&
+            (!$request->ajax() && !$request->wantsJson())){
+            return parent::render($request, $e);
+        }
 
         $response['code'] = $statusCode;
 

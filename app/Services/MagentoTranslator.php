@@ -6,6 +6,7 @@ use App\Models\EavAttribute;
 use App\Models\ElasticSearch\Query;
 use Exception;
 use Illuminate\Support\Facades\Redis;
+use Log;
 use PHPFluent\ElasticQueryBuilder\Term;
 
 /**
@@ -82,11 +83,23 @@ class MagentoTranslator {
                 // The code, which is the key of the URL param, like 'gender' or 'brand'
                 $attribCode = (string) $attribCode;
                 $searchArray[$attribCode] = [];
-                // Dictionary used to match option value to option ID
-                $optionValuesMap = $attribute->buildAttributeValuesMap();
 
-                foreach ($attribOptionValues as $attribValue){
-                    if($attribCode !== self::$attribValueIsRange){
+                // When the attribCode is 'price', there is no value map. Instead, it's an ES range
+                if($attribCode === self::$attribValueIsRange){
+                    $prices = explode(self::MAGENTO_RANGE_DELIMITER, $attribOptionValues[0]);
+                    $gte = $prices[0];
+                    $lte = isset($prices[1]) ? $prices[1] : null;
+
+                    // Returns a NEW query, that looks like: {"range":{"price":{"gte":7000,"lte":9000}}}
+                    $range = Query::createRange($attribCode, $gte, null, $lte);
+
+                    $searchArray[$attribCode][] = $range;
+                }
+                else{
+                    // Dictionary used to match option value to option ID
+                    $optionValuesMap = $attribute->buildAttributeValuesMap();
+
+                    foreach ($attribOptionValues as $attribValue){
                         // When the attrib option value is found in the map, use the ID. If not found, just use the ID
                         // This is necessary for certain attribs like 'color', which use the option_id instead of
                         // the option's value
@@ -97,20 +110,10 @@ class MagentoTranslator {
                             $searchArray[$attribCode][] = (string) $attribValue;
                         }
                     }
-                    else{
-                        $prices = explode(self::MAGENTO_RANGE_DELIMITER, $attribValue);
-                        $gte = $prices[0];
-                        $lte = isset($prices[1]) ? $prices[1] : null;
-
-                        // Returns a NEW query, that looks like: {"range":{"price":{"gte":7000,"lte":9000}}}
-                        $range = Query::createRange($attribCode, $gte, null, $lte);
-
-                        $searchArray[$attribCode][] = $range;
-                    }
                 }
             }
             else{
-                throw new ModelNotFoundException(get_called_class(), "Has entity_code of $attribCode");
+                Log::error('Unable to retrieve attribute with entity_code of '.$attribCode.'. Check ElasticSearchController::parseSearchInputs.');
             }
         }
 
