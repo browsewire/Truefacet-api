@@ -5,6 +5,7 @@ use App\Models\CatalogCategoryEntityVarchar;
 use App\Models\EavAttribute;
 use App\Models\ElasticSearch\Query;
 use Exception;
+use Illuminate\Support\Facades\Redis;
 use PHPFluent\ElasticQueryBuilder\Term;
 
 /**
@@ -143,18 +144,31 @@ class MagentoTranslator {
      * @return array
      */
     public function getStoreIds($categoryId, $idsToString = true){
-        $varchars = CatalogCategoryEntityVarchar::getByCategoryId($categoryId);
-        $storeIds = [];
+        $redisKey = "category:$categoryId:storeIds";
 
-        /** @var CatalogCategoryEntityVarchar $varchar */
-        foreach($varchars as $varchar){
-            $id = $varchar->store_id;
-            if(!isset($storeIds[$id])){
-                $storeIds[] = $idsToString ? ((string) $id) : $id;
-            }
+        $cachedValue = Redis::get($redisKey);
+
+        if($cachedValue){
+            $cachedValue = unserialize($cachedValue);
+            return $cachedValue;
         }
+        else{
+            $varchars = CatalogCategoryEntityVarchar::getByCategoryId($categoryId);
+            $storeIds = [];
 
-        return $storeIds;
+            /** @var CatalogCategoryEntityVarchar $varchar */
+            foreach($varchars as $varchar){
+                $id = $varchar->store_id;
+                if(!isset($storeIds[$id])){
+                    $storeIds[] = $idsToString ? ((string) $id) : $id;
+                }
+            }
+
+            $serializedValue = serialize($storeIds);
+            Redis::set($redisKey, $serializedValue);
+
+            return $storeIds;
+        }
     }
 
     /**

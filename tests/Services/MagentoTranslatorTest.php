@@ -1,16 +1,8 @@
 <?php
 
-use App\Models\CatalogCategoryEntity;
-use App\Models\CatalogCategoryEntityVarchar;
-use App\Models\CatalogProductEntity;
-use App\Models\CoreConfigData;
-use App\Models\CoreStore;
-use App\Models\EavAttribute;
 use App\Models\ElasticSearch\Query;
-use App\Models\Tag;
 use App\Services\MagentoTranslator;
 use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 
 class MagentoTranslatorTest extends TestCase {
     // Handles rollback of any db changes
@@ -39,21 +31,21 @@ class MagentoTranslatorTest extends TestCase {
      */
     public function testBuildSearchArray(){
         // Test URL param name, aka attribute_code
-        $testInput = [
-            'gender' => ['MENS', 'WOMENS']
-        ];
-        $testCode = 'gender';
-        $testAttributeValuesMap = [
-            'WOMENS' => 233,
-            'MENS' => 234
-        ];
-
-        $testAttribute = new EavAttribute();
-
+//        $testInput = [
+//            'gender' => ['MENS', 'WOMENS']
+//        ];
+//        $testCode = 'gender';
+//        $testAttributeValuesMap = [
+//            'WOMENS' => 233,
+//            'MENS' => 234
+//        ];
+//
+//        $testAttribute = new EavAttribute();
+//
 //        /** @var MagentoTranslator $translatorMock */
 //        $translatorMock = Mockery::mock(MagentoTranslator::class);
 //        $this->app->instance(MagentoTranslator::class, $translatorMock);
-
+//
 //        $translatorMock = $this->getMock(MagentoTranslator::class, ['buildSearchArray'], [new Query()]);
 //
 //        $results = $translatorMock->buildSearchArray([ "gender" => ["Mens","Womens"] ]);
@@ -72,6 +64,13 @@ class MagentoTranslatorTest extends TestCase {
 
         $range = $this->translator->createRange('blah', '8000-');
         $this->assertEquals('{"range":{"blah":{"gte":"8000"}}}', (string) $range);
+    }
+
+    /**
+     * TODO jordan needs proper db and redis setup for unit testing environment
+     */
+    public function testGetStoreIds(){
+
     }
 
     /**
