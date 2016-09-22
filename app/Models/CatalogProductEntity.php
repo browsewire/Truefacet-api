@@ -24,6 +24,7 @@ class CatalogProductEntity extends MagentoModel
     protected $table = 'catalog_product_entity';
     protected $primaryKey = 'entity_id';
 
+    /** @var string Helps map this with Magento's object type */
     protected static $entityTypeCode = 'catalog_product';
 
 	public $timestamps = true;

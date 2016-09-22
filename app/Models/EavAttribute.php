@@ -127,35 +127,15 @@ class EavAttribute extends Model
         $value = self::getFromCacheOrSet($redisKey, function() use ($attributeCode, $withOptionValues){
             $attribute = null;
             if($withOptionValues){
-                $attribute = EavAttribute::with('optionValues')->where('attribute_code', '=', $attributeCode)->firstOrFail();
+                $attribute = EavAttribute::with('optionValues')->where('attribute_code', '=', $attributeCode)->first();
             }
             else{
-                $attribute = EavAttribute::where('attribute_code', '=', $attributeCode)->firstOrFail();
+                $attribute = EavAttribute::where('attribute_code', '=', $attributeCode)->first();
             }
 
             return $attribute;
         });
 
         return $value;
-//
-//        $cachedAttribute = Redis::get($redisKey);
-//        if($cachedAttribute){
-//            $cachedAttribute = unserialize($cachedAttribute);
-//            return $cachedAttribute;
-//        }
-//        else{
-//            $attribute = null;
-//            if($withOptionValues){
-//                $attribute = EavAttribute::with('optionValues')->where('attribute_code', '=', $attributeCode)->firstOrFail();
-//            }
-//            else{
-//                $attribute = EavAttribute::where('attribute_code', '=', $attributeCode)->firstOrFail();
-//            }
-//
-//            $attribute = serialize($attribute);
-//            Redis::set($redisKey, $attribute);
-//
-//            return $attribute;
-//        }
     }
 }

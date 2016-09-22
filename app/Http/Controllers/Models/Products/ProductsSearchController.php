@@ -24,12 +24,16 @@ class ProductsSearchController extends ElasticSearchController {
      */
     public function search(Request $request){
         $this->validate($request, [
-            'categoryId' => 'required|integer',
+            parent::PARAM_NAME_CATEGORY_ID => 'required|integer',
+            parent::PARAM_NAME_SIZE => 'integer',
+            parent::PARAM_NAME_FROM => 'integer',
         ]);
 
-        $categoryId = $request->input('categoryId');
-        $inputs = $request->except('categoryId');
-
+        $inputs = $this->parseSearchInputs($request);
+        $categoryId = $inputs[parent::PARAM_NAME_CATEGORY_ID];
+        $attributes = $inputs[parent::PARAM_NAME_ATTRIBUTES];
+        $from = $inputs[parent::PARAM_NAME_FROM];
+        $size = $inputs[parent::PARAM_NAME_SIZE];
 
         $builder = new Query();
         $magentoTranslator = App::make('App\Services\MagentoTranslator', [$builder]);
@@ -43,8 +47,8 @@ class ProductsSearchController extends ElasticSearchController {
         // Request-specific filters
 
         $builder->addMustFilter(new Term("categories", [$categoryId]));
-        if($inputs){
-            $searchArray = $magentoTranslator->buildSearchArray($inputs);
+        if($attributes){
+            $searchArray = $magentoTranslator->buildSearchArray($attributes);
             $magentoTranslator->setAttributeFilters($searchArray);
         }
 
@@ -67,8 +71,8 @@ class ProductsSearchController extends ElasticSearchController {
                 ]
             ]
         );
-        $builder->body()->from(0);
-        $builder->body()->size(60);
+        $builder->body()->from($from);
+        $builder->body()->size($size);
 
 
         $esClient = Elasticsearch::connection(Elasticsearch::getDefaultConnection());

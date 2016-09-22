@@ -30,8 +30,12 @@ trait Cacheable {
             }
 
             $value = $setterFunction();
-            $serializedValue = serialize($value);
-            Redis::set($key, $serializedValue);
+
+            // Only set if not null
+            if(!is_null($value)){
+                $serializedValue = serialize($value);
+                Redis::set($key, $serializedValue);
+            }
 
             return $value;
         }
