@@ -24,9 +24,7 @@
     `ln -s /usr/local/etc/nginx/sites-available/truefacet-api /usr/local/etc/nginx/sites-enabled/truefacet-api`
 5. Reload nginx
     `sudo nginx -s reload`
-6. Install the `mcrypt` PHP module
-    `brew install php5-mcrypt`
-7. [Install Composer](https://getcomposer.org/doc/00-intro.md#locally) if you do not have it
+6. [Install Composer](https://getcomposer.org/doc/00-intro.md#locally) if you do not have it
     
 ##### Project Configuration
 
