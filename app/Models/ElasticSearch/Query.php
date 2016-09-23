@@ -13,7 +13,7 @@ use Symfony\Component\Process\Exception\LogicException;
  */
 class Query extends PHPFluentQuery
 {
-
+    const CACHED_QUERY_DEFAULT_EXPIRATION = 86400;
 
     public function __call($field, $value)
     {

@@ -1,9 +1,12 @@
 <?php namespace App\Services;
 
 use App\Exceptions\Models\ModelNotFoundException;
+use App\Models\CatalogCategoryEntity;
 use App\Models\CatalogCategoryEntityVarchar;
+use App\Models\CoreConfigData;
 use App\Models\EavAttribute;
 use App\Models\ElasticSearch\Query;
+use App\Models\Traits\Cacheable;
 use Exception;
 use Illuminate\Support\Facades\Redis;
 use Log;
@@ -139,6 +142,21 @@ class MagentoTranslator {
     }
 
     /**
+     * Get search index name from DB or Redis cache
+     *
+     * @return null
+     */
+    public function getIndexAlias(){
+        $config = CoreConfigData::getByPath('catalog/search/elasticsearch_alias');
+        if($config){
+            return $config->value;
+        }
+        else{
+            throw new ModelNotFoundException(CoreConfigData::class, 'Cannot retrieve ElasticSearch alias');
+        }
+    }
+
+    /**
      * Array of store ids that this category belongs to. Note that store IDs
      *
      * @param string $categoryId ID ('entity_id') of the category model
@@ -147,7 +165,7 @@ class MagentoTranslator {
      * @return array
      */
     public function getStoreIds($categoryId, $idsToString = true){
-        $redisKey = "category:$categoryId:storeIds";
+        $redisKey = Cacheable::getRedisKey($categoryId, 'storeIds', CatalogCategoryEntity::$redisPrimaryKey);
 
         $cachedValue = Redis::get($redisKey);
 

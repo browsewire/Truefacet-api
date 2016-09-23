@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CatalogCategoryEntity extends Model
 {
+    public static $redisPrimaryKey = 'catalog_category_entity';
+
     protected $table = 'catalog_category_entity';
 
     protected $primaryKey = 'entity_id';

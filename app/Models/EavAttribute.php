@@ -94,7 +94,7 @@ class EavAttribute extends Model
      * @return array
      */
     public function buildAttributeValuesMap(){
-        $redisKey = self::$redisPrimaryKey.':'.$this->getKey().':'.'attributeValuesMap';
+        $redisKey = static::getRedisKey($this->getKey(), 'attributeValuesMap');
 
         $optionValues = $this->optionValues;
         $mappings = static::getFromCacheOrSet($redisKey, function() use ($optionValues){
@@ -121,8 +121,7 @@ class EavAttribute extends Model
      * @return EavAttribute
      */
     public static function getByCode($attributeCode, $withOptionValues=false){
-        $colName = 'attribute_code';
-        $redisKey = self::$redisPrimaryKey.':'.$colName.':'.$attributeCode;
+        $redisKey = static::getRedisKey($attributeCode, 'attribute_code');
 
         $value = self::getFromCacheOrSet($redisKey, function() use ($attributeCode, $withOptionValues){
             $attribute = null;
