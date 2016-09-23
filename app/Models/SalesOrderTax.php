@@ -105,7 +105,7 @@ class SalesOrderTax extends Model
 	/**
 	 * @return mixed
 	 */
-	public function getHidden() {
+	public function getHiddenCol() {
 		return $this->hidden;
 	}
 
@@ -205,7 +205,7 @@ class SalesOrderTax extends Model
 	 * @param $value
 	 * @return $this
 	 */
-	public function setHidden($value) {
+	public function setHiddenCol($value) {
 		$this->hidden = $value;
 		return $this;
 	}

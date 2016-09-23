@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Class CatalogCategoryFlatStore1
+ *
+ * TODO existence of "Starting At" and "Up To Discount" columns mess this up
  */
 class CatalogCategoryFlatStore1 extends Model
 {
@@ -414,9 +416,11 @@ class CatalogCategoryFlatStore1 extends Model
 	/**
 	 * @return mixed
 	 */
+	/*
 	public function getStartingAt() {
-		return $this->Starting At;
+		return $this->startingAt;
 	}
+	*/
 
 	/**
 	 * @return mixed
@@ -428,9 +432,11 @@ class CatalogCategoryFlatStore1 extends Model
 	/**
 	 * @return mixed
 	 */
+	/*
 	public function getUpToDiscount() {
 		return $this->Up to Discount;
 	}
+	*/
 
 	/**
 	 * @return mixed
@@ -891,10 +897,12 @@ class CatalogCategoryFlatStore1 extends Model
 	 * @param $value
 	 * @return $this
 	 */
+	/*
 	public function setStartingAt($value) {
 		$this->Starting At = $value;
 		return $this;
 	}
+	*/
 
 	/**
 	 * @param $value
@@ -909,10 +917,12 @@ class CatalogCategoryFlatStore1 extends Model
 	 * @param $value
 	 * @return $this
 	 */
+	/*
 	public function setUpToDiscount($value) {
 		$this->Up to Discount = $value;
 		return $this;
 	}
+	*/
 
 	/**
 	 * @param $value

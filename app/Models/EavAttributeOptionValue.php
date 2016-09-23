@@ -6,6 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Class EavAttributeOptionValue
+ *
+ * @property-read int value_id
+ * @property int option_id
+ * @property int store_id
+ * @property string value
  */
 class EavAttributeOptionValue extends Model
 {
@@ -23,57 +28,16 @@ class EavAttributeOptionValue extends Model
 
     protected $guarded = [];
 
-    
-	/**
-	 * @return mixed
-	 */
-	public function getOptionId() {
-		return $this->option_id;
-	}
 
-	/**
-	 * @return mixed
-	 */
-	public function getStoreId() {
-		return $this->store_id;
-	}
+    /**
+     * @param $value
+     * @return $this
+     */
+    public static function getByValueAndCategory($value, $categoryId){
+        return self::where('value','=',$value)->get();
+    }
 
-	/**
-	 * @return mixed
-	 */
-	public function getValue() {
-		return $this->value;
-	}
-
-
-    
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setOptionId($value) {
-		$this->option_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setStoreId($value) {
-		$this->store_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setValue($value) {
-		$this->value = $value;
-		return $this;
-	}
-
-
-
+    public function eavEntityType(){
+        return $this->hasManyThrough('App\Models\EavAttributeOption', 'App\Models\EavAttribute');
+    }
 }

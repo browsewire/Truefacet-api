@@ -2,18 +2,47 @@
 
 namespace App\Models;
 
+use App\Models\Traits\Cacheable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 /**
  * Class EavAttribute
+ *
+ * @property int $entity_type_id
+ * @property int $attribute_code
+ * @property string $attribute_model
+ * @property string $backend_model
+ * @property string $backend_type
+ * @property string $backend_table
+ * @property string $frontend_model
+ * @property string $frontend_input
+ * @property string $frontend_label
+ * @property string $frontend_class
+ * @property string $source_model
+ * @property int $is_required
+ * @property int $is_user_defined
+ * @property string $default_value
+ * @property int $is_unique
+ * @property string $note
+ *
+ * Dynamic Properties
+ *
+ * @property EavEntityType $entityType
+ * @property Collection $options
+ * @property Collection $optionValues
  */
 class EavAttribute extends Model
 {
+    use Cacheable;
+
+    /**
+     * @var string $redisPrimaryKey First part of the redis storage key
+     */
+    public static $redisPrimaryKey = 'eav_attribute';
+
     protected $table = 'eav_attribute';
-
     protected $primaryKey = 'attribute_id';
-
-	public $timestamps = false;
 
     protected $fillable = [
         'entity_type_id',
@@ -33,268 +62,79 @@ class EavAttribute extends Model
         'is_unique',
         'note'
     ];
-
     protected $guarded = [];
+    public $timestamps = false;
 
-    
-	/**
-	 * @return mixed
-	 */
-	public function getEntityTypeId() {
-		return $this->entity_type_id;
-	}
+	public function entityType(){
+        return $this->belongsTo('App\Models\EavEntityType', 'entity_type_id', 'entity_type_id');
+    }
 
-	/**
-	 * @return mixed
-	 */
-	public function getAttributeCode() {
-		return $this->attribute_code;
-	}
+    public function options(){
+        return $this->hasMany('App\Models\EavAttributeOption', 'attribute_id', 'attribute_id');
+    }
 
-	/**
-	 * @return mixed
-	 */
-	public function getAttributeModel() {
-		return $this->attribute_model;
-	}
+    public function optionValues(){
+        // Signature: (Final model, Intermediate model, intermediate key, final key, local key)
+        return $this->hasManyThrough('App\Models\EavAttributeOptionValue', 'App\Models\EavAttributeOption',
+            'attribute_id', 'option_id', 'attribute_id');
+    }
 
-	/**
-	 * @return mixed
-	 */
-	public function getBackendModel() {
-		return $this->backend_model;
-	}
+    /**
+     * Builds a mapping of attribute values to the corresponding ID. For example, given gender=MENS as URL params, this
+     * will create an array that has a mapping like (note, 'gender' is the attribute, 'MENS' is the attribute value)
+     *
+     *      [
+     *          ...,
+     *          "MENS" => "23"
+     *          "CARTIER" => "876"
+     *          ...,
+     *      ]
+     *
+     *
+     * @return array
+     */
+    public function buildAttributeValuesMap(){
+        $redisKey = static::getRedisKey($this->getKey(), 'attributeValuesMap');
 
-	/**
-	 * @return mixed
-	 */
-	public function getBackendType() {
-		return $this->backend_type;
-	}
+        $optionValues = $this->optionValues;
+        $mappings = static::getFromCacheOrSet($redisKey, function() use ($optionValues){
+            $mappings = [];
 
-	/**
-	 * @return mixed
-	 */
-	public function getBackendTable() {
-		return $this->backend_table;
-	}
+            /** @var EavAttributeOptionValue $value */
+            foreach($optionValues as $value){
+                $mappings[$value->value] = $value->option_id;
+            }
 
-	/**
-	 * @return mixed
-	 */
-	public function getFrontendModel() {
-		return $this->frontend_model;
-	}
+            return $mappings;
+        });
 
-	/**
-	 * @return mixed
-	 */
-	public function getFrontendInput() {
-		return $this->frontend_input;
-	}
+        return $mappings;
+    }
 
-	/**
-	 * @return mixed
-	 */
-	public function getFrontendLabel() {
-		return $this->frontend_label;
-	}
+    /**
+     * Retrieves an EavAttribute by entity_code. The entity_code is used by Magento as URL params
+     *
+     * @param string $attributeCode     The 'attribute_code' of the EavAttribute. Typically something like 'gender'
+     * @param bool $withOptionValues    When true, will eager-load any associated EavAttributeOptionValue objects along
+     *                                  with it. Default: false
+     *
+     * @return EavAttribute
+     */
+    public static function getByCode($attributeCode, $withOptionValues=false){
+        $redisKey = static::getRedisKey($attributeCode, 'attribute_code');
 
-	/**
-	 * @return mixed
-	 */
-	public function getFrontendClass() {
-		return $this->frontend_class;
-	}
+        $value = self::getFromCacheOrSet($redisKey, function() use ($attributeCode, $withOptionValues){
+            $attribute = null;
+            if($withOptionValues){
+                $attribute = EavAttribute::with('optionValues')->where('attribute_code', '=', $attributeCode)->first();
+            }
+            else{
+                $attribute = EavAttribute::where('attribute_code', '=', $attributeCode)->first();
+            }
 
-	/**
-	 * @return mixed
-	 */
-	public function getSourceModel() {
-		return $this->source_model;
-	}
+            return $attribute;
+        });
 
-	/**
-	 * @return mixed
-	 */
-	public function getIsRequired() {
-		return $this->is_required;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getIsUserDefined() {
-		return $this->is_user_defined;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getDefaultValue() {
-		return $this->default_value;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getIsUnique() {
-		return $this->is_unique;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getNote() {
-		return $this->note;
-	}
-
-
-    
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setEntityTypeId($value) {
-		$this->entity_type_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setAttributeCode($value) {
-		$this->attribute_code = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setAttributeModel($value) {
-		$this->attribute_model = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setBackendModel($value) {
-		$this->backend_model = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setBackendType($value) {
-		$this->backend_type = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setBackendTable($value) {
-		$this->backend_table = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setFrontendModel($value) {
-		$this->frontend_model = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setFrontendInput($value) {
-		$this->frontend_input = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setFrontendLabel($value) {
-		$this->frontend_label = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setFrontendClass($value) {
-		$this->frontend_class = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setSourceModel($value) {
-		$this->source_model = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setIsRequired($value) {
-		$this->is_required = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setIsUserDefined($value) {
-		$this->is_user_defined = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setDefaultValue($value) {
-		$this->default_value = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setIsUnique($value) {
-		$this->is_unique = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setNote($value) {
-		$this->note = $value;
-		return $this;
-	}
-
-
-
+        return $value;
+    }
 }

@@ -6,6 +6,17 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Class CoreStore
+ *
+ * Store
+ *
+ * @property string $code
+ * @property int $website_id
+ * @property int $group_id
+ * @property string $name
+ * @property int $sort_order
+ * @property int $is_active
+ *
+ *
  */
 class CoreStore extends Model
 {
@@ -34,97 +45,9 @@ class CoreStore extends Model
 		return $this->code;
 	}
 
-	/**
-	 * @return mixed
-	 */
-	public function getWebsiteId() {
-		return $this->website_id;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getGroupId() {
-		return $this->group_id;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getName() {
-		return $this->name;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getSortOrder() {
-		return $this->sort_order;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getIsActive() {
-		return $this->is_active;
-	}
-
-
-    
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setCode($value) {
-		$this->code = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setWebsiteId($value) {
-		$this->website_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setGroupId($value) {
-		$this->group_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setName($value) {
-		$this->name = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setSortOrder($value) {
-		$this->sort_order = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setIsActive($value) {
-		$this->is_active = $value;
-		return $this;
-	}
-
+    public function categoryVarchar(){
+        return $this->belongsToMany('App\Models\CatalogCategoryEntityVarchar', 'category_store', 'store_id', 'store_id');
+    }
 
 
 }

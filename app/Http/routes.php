@@ -11,24 +11,12 @@
 |
 */
 
-Route::get('/', 'WelcomeController@index');
-
-Route::get('home', 'HomeController@index');
-
-Route::controllers([
-	'auth' => 'Auth\AuthController',
-	'password' => 'Auth\PasswordController',
-]);
+$apiPrefix = 'api';
 
 /**
  * Products
  */
-Route::resource('/api/product/search', 'ProductSearchController', ['only' => [ 'index', 'show' ]]);
-Route::resource('/api/products', 'ProductsController', ['only' => [ 'index', 'show' ]]);
-
-/**
- * Tags
- */
-Route::resource('/api/tags/search', 'TagsSearchController', ['only' => [ 'index', 'show' ]]);
-Route::resource('/api/tags', 'TagsController', ['only' => [ 'index', 'show' ]]);
-
+$namespace = 'Models\\Products';
+$modelName = 'products';
+Route::get("/$apiPrefix/$modelName/search", "$namespace\\ProductsSearchController@search");
+// Route::resource("/$apiPrefix/$modelName", "$namespace\\ProductsController", ['only' => [ 'index', 'show' ]]);

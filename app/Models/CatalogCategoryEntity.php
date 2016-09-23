@@ -2,13 +2,32 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 /**
  * Class CatalogCategoryEntity
+ *
+ * @property int $entity_type_id
+ * @property int $attribute_set_id
+ * @property int $parent_id
+ * @property string $path
+ * @property int $position
+ * @property int $level
+ * @property int $children_count
+ *
+ *  Dynamic properties:
+ * @property Collection $eavAttribute   EavAttribute objects
+ * @property Collection $store          CoreStore objects
+ * @property Collection $text           CatalogCategoryEntityText objects
+ * @property Collection $varchar        CatalogCategoryEntityVarchar objects
+ *
+ * @method static $this find(integer $id, integer $columns = ['*']):$this
  */
 class CatalogCategoryEntity extends Model
 {
+    public static $redisPrimaryKey = 'catalog_category_entity';
+
     protected $table = 'catalog_category_entity';
 
     protected $primaryKey = 'entity_id';
@@ -27,121 +46,36 @@ class CatalogCategoryEntity extends Model
 
     protected $guarded = [];
 
-    
-	/**
-	 * @return mixed
-	 */
-	public function getEntityTypeId() {
-		return $this->entity_type_id;
-	}
+    /**
+     * Any attributes that are relevant to this category
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasManyThrough
+     */
+    public function eavAttribute(){
+        // Signature: (Final model, Intermediate model, intermediate key, final key, local key)
+        return $this->hasManyThrough('App\Models\EavAttribute', 'App\Models\CatalogCategoryEntityVarchar',
+            'entity_id', 'attribute_id', 'entity_id');
+    }
 
-	/**
-	 * @return mixed
-	 */
-	public function getAttributeSetId() {
-		return $this->attribute_set_id;
-	}
+    public function store(){
+        // Signature: (Final model, Intermediate model, intermediate key, final key, local key)
+        return $this->hasManyThrough('App\Models\CoreStore', 'App\Models\CatalogCategoryEntityVarchar',
+            'entity_id', 'store_id', 'entity_id');
+    }
 
-	/**
-	 * @return mixed
-	 */
-	public function getParentId() {
-		return $this->parent_id;
-	}
+    /**
+     * Unlike varchar, this contains strings that are more descriptive or contain promotional details.
+     * For example, "Watches, 50% off"
+     */
+    public function text(){
+        return $this->hasMany('App\Models\CatalogCategoryEntityText', 'entity_id', 'entity_id');
+    }
 
-	/**
-	 * @return mixed
-	 */
-	public function getPath() {
-		return $this->path;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getPosition() {
-		return $this->position;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getLevel() {
-		return $this->level;
-	}
-
-	/**
-	 * @return mixed
-	 */
-	public function getChildrenCount() {
-		return $this->children_count;
-	}
-
-
-    
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setEntityTypeId($value) {
-		$this->entity_type_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setAttributeSetId($value) {
-		$this->attribute_set_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setParentId($value) {
-		$this->parent_id = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setPath($value) {
-		$this->path = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setPosition($value) {
-		$this->position = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setLevel($value) {
-		$this->level = $value;
-		return $this;
-	}
-
-	/**
-	 * @param $value
-	 * @return $this
-	 */
-	public function setChildrenCount($value) {
-		$this->children_count = $value;
-		return $this;
-	}
-
-
-
+    /**
+     * Unlike category text, this contains strings such as the URL path ("/watches/mens.html") and drop-down menu or
+     * page labels and headers
+     */
+    public function varchar(){
+        return $this->hasMany('App\Models\CatalogCategoryEntityVarchar', 'entity_id', 'entity_id');
+    }
 }
