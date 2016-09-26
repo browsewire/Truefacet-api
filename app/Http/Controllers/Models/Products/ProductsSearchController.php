@@ -2,11 +2,10 @@
 
 use App;
 use App\Http\Controllers\ElasticSearch\ElasticSearchController;
-use App\Models\CatalogCategoryEntity;
-use App\Models\EavAttribute;
 use App\Models\ElasticSearch\Query;
 use App\Services\MagentoTranslator;
 use Elasticsearch;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use PHPFluent\ElasticQueryBuilder\Term;
 use stdClass;
@@ -20,10 +19,10 @@ class ProductsSearchController extends ElasticSearchController {
      * Input expected is a `categoryId`, and an arbitrary number of key/value pairs where "key" is an attribute
      *
      * @param Request $request
-     * @return array
+     * @return JsonResponse
      */
     public function search(Request $request){
-        $this->validate($request, [
+        $this->validateForJson($request, [
             parent::PARAM_NAME_CATEGORY_ID => 'required|integer',
             parent::PARAM_NAME_SIZE => 'integer',
             parent::PARAM_NAME_FROM => 'integer',
@@ -70,9 +69,9 @@ class ProductsSearchController extends ElasticSearchController {
         $esClient = Elasticsearch::connection(Elasticsearch::getDefaultConnection());
         $results = $esClient->search($builder);
 
-        return [
+        return new JsonResponse([
             'data' => $results
-        ];
+        ]);
     }
 
 }
