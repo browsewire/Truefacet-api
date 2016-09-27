@@ -202,14 +202,16 @@ class MagentoTranslator {
      *
      * @return array Child category IDs. Empty array if none found
      */
-    public function getChildCategoryIds($categoryId){
-        $childIds = [];
-
+    public function getChildCategoryIds($categoryId, $childIds=[]){
         $children = CatalogCategoryEntity::getByParentId($categoryId);
+
         if($children->count() > 0){
             /** @var CatalogCategoryEntity $childCategory */
             foreach ($children as $childCategory){
-                $childIds[] = (string) $childCategory->getKey();
+                $childCategoryId = $childCategory->getKey();
+
+                $childIds = $this->getChildCategoryIds($childCategoryId, $childIds);
+                $childIds[] = (string) $childCategoryId;
             }
         }
 
