@@ -196,6 +196,27 @@ class MagentoTranslator {
     }
 
     /**
+     * Returns all child category IDs, if any
+     *
+     * @param string $categoryId Primary key value of CatalogCategoryEntity
+     *
+     * @return array Child category IDs. Empty array if none found
+     */
+    public function getChildCategoryIds($categoryId){
+        $childIds = [];
+
+        $children = CatalogCategoryEntity::getByParentId($categoryId);
+        if($children->count() > 0){
+            /** @var CatalogCategoryEntity $childCategory */
+            foreach ($children as $childCategory){
+                $childIds[] = (string) $childCategory->getKey();
+            }
+        }
+
+        return $childIds;
+    }
+
+    /**
      * @param array $attributes     Associative array of attribute codes => option_value_ids. This should be the output
      *                              of EavAttribute::buildSearchArray
      * @param string $boolType      Type of Elasticsearch filter boolean.

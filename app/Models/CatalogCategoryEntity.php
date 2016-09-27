@@ -78,4 +78,12 @@ class CatalogCategoryEntity extends Model
     public function varchar(){
         return $this->hasMany('App\Models\CatalogCategoryEntityVarchar', 'entity_id', 'entity_id');
     }
+
+    /**
+     * @param $parentId
+     * @return Collection
+     */
+    public static function getByParentId($parentId){
+        return CatalogCategoryEntity::where('parent_id', '=', $parentId)->get();
+    }
 }
