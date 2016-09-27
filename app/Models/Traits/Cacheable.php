@@ -20,9 +20,7 @@ trait Cacheable {
      * @return mixed|null|string
      */
     public static function getFromCacheOrSet($key, callable $setterFunction = null, $expirationTime = Query::CACHED_QUERY_DEFAULT_EXPIRATION){
-        $cachedValue = Redis::get($key);
-
-        if($cachedValue){
+        if($cachedValue = Redis::get($key)){
             $cachedValue = unserialize($cachedValue);
             return $cachedValue;
         }

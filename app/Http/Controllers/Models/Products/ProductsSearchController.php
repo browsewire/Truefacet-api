@@ -35,12 +35,19 @@ class ProductsSearchController extends ElasticSearchController {
         $from = $inputs[parent::PARAM_NAME_FROM];
         $size = $inputs[parent::PARAM_NAME_SIZE];
 
+        // Construct the ES Query Builder, as well as helper service
+        //
+        // Note here that the MagentoTranslator service is constructed with the actual $builder instance. All of the
+        // service's functions that modify the builder will modify it directly (ie, by reference). They'll return
+        // the modified $builder, so you can do `$builder = $translator->modifyIt()`, but it's not necessary
         $builder = new Query();
         $magentoTranslator = App::make('App\Services\MagentoTranslator', [$builder]);
+
+        // Get the store IDs. This is cached
         $storeIds = $magentoTranslator->getStoreIds($categoryId);
 
         // Set common search values, such as index name, type, store id, etc
-        $magentoTranslator->setCommonFilters($storeIds);
+        $builder = $magentoTranslator->setCommonFilters($storeIds);
         $builder->setSearchIndex(MagentoTranslator::INDEX_ALIAS);
         $builder->setType($this->getEntityType());
 
@@ -48,8 +55,8 @@ class ProductsSearchController extends ElasticSearchController {
 
         $builder->addMustFilter(new Term("categories", [$categoryId]));
         if($attributes){
-            $searchArray = $magentoTranslator->buildSearchArray($attributes);
-            $magentoTranslator->setAttributeFilters($searchArray);
+            $searchArray = $magentoTranslator->buildSearchArray($attributes, $storeIds);
+            $builder = $magentoTranslator->setAttributeFilters($searchArray);
         }
 
         // Product-specific values

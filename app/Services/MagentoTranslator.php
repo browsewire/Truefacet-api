@@ -70,18 +70,21 @@ class MagentoTranslator {
      *
      * Note that the IDs, even though they're numbers, are actually PHP strings
      *
-     * @param array $attributes
+     * @param array $attributes     Associative array of URL parameters
+     * @param array $storeIds       StoreIds to build this array upon. These are used to filter the
+     *                              EavAttributeOptionValues, so we only get the option values from
+     *                              the relevant store(s)
      *
      * @return array
      *
      * @throws ModelNotFoundException
      */
-    public function buildSearchArray(array $attributes){
+    public function buildSearchArray(array $attributes, array $storeIds){
         // Output array
         $searchArray = [];
 
         foreach ($attributes as $attribCode => $attribOptionValues) {
-            $attribute = EavAttribute::getByCode($attribCode, true);
+            $attribute = EavAttribute::getByCode($attribCode, $storeIds, true);
             if($attribute){
                 // The code, which is the key of the URL param, like 'gender' or 'brand'
                 $attribCode = (string) $attribCode;
@@ -116,7 +119,7 @@ class MagentoTranslator {
                 }
             }
             else{
-                Log::error('Unable to retrieve attribute with entity_code of '.$attribCode.'. Check ElasticSearchController::parseSearchInputs.');
+                Log::error('Attribute with entity_code of '.$attribCode.' not found. Try checking ElasticSearchController::parseSearchInputs, and make sure it\'s in the blacklist of "attributes".');
             }
         }
 
@@ -157,7 +160,7 @@ class MagentoTranslator {
     }
 
     /**
-     * Array of store ids that this category belongs to. Note that store IDs
+     * Array of store ids that this category belongs to. Return values are cached
      *
      * @param string $categoryId ID ('entity_id') of the category model
      * @param bool $idsToString Whether to cast the storeIds to strings or keep them as ints. Default: true

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Traits\Cacheable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
@@ -112,27 +113,43 @@ class EavAttribute extends Model
     }
 
     /**
-     * Retrieves an EavAttribute by entity_code. The entity_code is used by Magento as URL params
+     * Retrieves an EavAttribute by attribute_code. The attribute_code is used by Magento as the key for URL params. For
+     * example, https://website.com/endpoint?codeA[0]=Mens&codeB[0]=johns
      *
      * @param string $attributeCode     The 'attribute_code' of the EavAttribute. Typically something like 'gender'
+     * @param array $storeIds           Limit to specific storeIds. WHether it's just one or many, should be an array
      * @param bool $withOptionValues    When true, will eager-load any associated EavAttributeOptionValue objects along
      *                                  with it. Default: false
      *
      * @return EavAttribute
      */
-    public static function getByCode($attributeCode, $withOptionValues=false){
+    public static function getByCode($attributeCode, array $storeIds, $withOptionValues=false){
         $redisKey = static::getRedisKey($attributeCode, 'attribute_code');
 
-        $value = self::getFromCacheOrSet($redisKey, function() use ($attributeCode, $withOptionValues){
-            $attribute = null;
+        $value = self::getFromCacheOrSet($redisKey, function() use ($attributeCode, $storeIds, $withOptionValues){
+
+            /** @var EavAttribute $attribute */
+            $attribute = EavAttribute::getModel(); // get model instance to build queries on
+
             if($withOptionValues){
-                $attribute = EavAttribute::with('optionValues')->where('attribute_code', '=', $attributeCode)->first();
-            }
-            else{
-                $attribute = EavAttribute::where('attribute_code', '=', $attributeCode)->first();
+                $attribute = $attribute->with('optionValues');
             }
 
-            return $attribute;
+            // Only return EavOptionValues with the defined storeId
+            $attribute = $attribute->whereHas('optionValues', function ($query) use ($storeIds) {
+                /** @var \Illuminate\Database\Eloquent\Builder $query */
+                /** @var \Illuminate\Database\Query\Builder $queryBuilder */
+
+                // Get the underlying query builder (ie, turn Eloquent\Builder --> Query\Builder). This is mainly so we
+                // can use the whereIn() function
+                $queryBuilder = $query->getQuery();
+                $queryBuilder = $queryBuilder->whereIn('store_id', $storeIds);
+                $query->setQuery($queryBuilder);
+            });
+
+            return $attribute
+                ->where('attribute_code', '=', $attributeCode)
+                ->first();
         });
 
         return $value;
