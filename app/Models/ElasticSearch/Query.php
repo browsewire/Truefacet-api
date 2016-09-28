@@ -2,9 +2,8 @@
 
 namespace App\Models\ElasticSearch;
 
-use PHPFluent\ElasticQueryBuilder\Term;
+use InvalidArgumentException;
 use PHPFluent\ElasticQueryBuilder\Query as PHPFluentQuery;
-use Symfony\Component\Process\Exception\LogicException;
 
 /**
  * Class Query
@@ -13,7 +12,9 @@ use Symfony\Component\Process\Exception\LogicException;
  */
 class Query extends PHPFluentQuery
 {
-    const CACHED_QUERY_DEFAULT_EXPIRATION = 86400;
+    const BOOLTYPE_MUST                  = 'must';
+    const BOOLTYPE_MUST_NOT              = 'must_not';
+    const BOOLTYPE_SHOULD                = 'should';
 
     public function __call($field, $value)
     {
@@ -123,8 +124,27 @@ class Query extends PHPFluentQuery
     }
 
     /**
-     * Creates a range query. This is static as the range query is meant to be tacked onto somewhere else (like in a
-     * filter)
+     * Creates a bool query fragment
+     *
+     * @param string $type
+     * @param array $newFilters
+     *
+     * @return Query
+     */
+    public static function createBool(array $newFilters, $type){
+        if($type !== self::BOOLTYPE_MUST && $type !== self::BOOLTYPE_MUST_NOT && $type !== self::BOOLTYPE_SHOULD){
+            throw new InvalidArgumentException("'$type' is not a valid ElasticSearch boolean type");
+        }
+
+        $query = new Query();
+        $query->bool()->$type($newFilters);
+
+        return $query;
+    }
+
+    /**
+     * Creates a range query fragment. This is static as the range query is meant to be tacked onto somewhere else, like
+     * a boolean
      *
      * @param string $fieldName
      * @param int $gte
@@ -136,7 +156,7 @@ class Query extends PHPFluentQuery
      */
     public static function createRange($fieldName, $gte=null, $gt=null, $lte=null, $lt=null){
         if(is_null($gte) && is_null($gt) && is_null($lte) && is_null($lt)){
-            throw new LogicException("Should have at least one parameter non-null");
+            throw new InvalidArgumentException("Should have at least one parameter non-null");
         }
 
         $query = new Query();

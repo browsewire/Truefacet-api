@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ElasticSearch\Query;
+use PHPFluent\ElasticQueryBuilder\Term;
 
 class QueryTest extends TestCase {
 
@@ -35,11 +36,50 @@ class QueryTest extends TestCase {
      * @group elasticSearch
      * @group query
      *
-     * @expectedException LogicException
+     * @expectedException InvalidArgumentException
      */
     public function testCreateRangeException(){
         $builder = clone $this->builder;
         $range = $builder::createRange('blah');
+    }
+
+    /**
+     * @group elasticSearch
+     * @group query
+     */
+    public function testCreateBool(){
+        $builder = $this->builder;
+
+        $bool = $builder::createBool(['blah'], Query::BOOLTYPE_MUST);
+        $this->assertEquals('{"bool":{"must":["blah"]}}', (string) $bool);
+
+        $bool = $builder::createBool([new Term('labelA', 'valueA'), new Term('labelB', 'valueB')], Query::BOOLTYPE_MUST);
+        $this->assertEquals('{"bool":{"must":[{"term":{"labelA":"valueA"}},{"term":{"labelB":"valueB"}}]}}', (string) $bool);
+
+        $bool = $builder::createBool([new Term('labelA', 'valueA'), new Term('labelB', 'valueB')], Query::BOOLTYPE_MUST_NOT);
+        $this->assertEquals('{"bool":{"must_not":[{"term":{"labelA":"valueA"}},{"term":{"labelB":"valueB"}}]}}', (string) $bool);
+
+        $bool = $builder::createBool([new Term('labelA', 'valueA'), new Term('labelB', 'valueB')], Query::BOOLTYPE_SHOULD);
+        $this->assertEquals('{"bool":{"should":[{"term":{"labelA":"valueA"}},{"term":{"labelB":"valueB"}}]}}', (string) $bool);
+
+        $innerBoolA = $builder::createBool([new Term('labelA', 'valueA'), new Term('labelB', 'valueB')], Query::BOOLTYPE_SHOULD);
+        $innerBoolB = $builder::createBool([new Term('labelX', 'valueA'), new Term('labelY', 'valueB')], Query::BOOLTYPE_SHOULD);
+        $outerBool = $builder::createBool([$innerBoolA, $innerBoolB], Query::BOOLTYPE_MUST);
+
+        $expected = '{"bool":{"must":[{"bool":{"should":[{"term":{"labelA":"valueA"}},{"term":{"labelB":"valueB"}}]}},{"bool":{"should":[{"term":{"labelX":"valueA"}},{"term":{"labelY":"valueB"}}]}}]}}';
+        $this->assertEquals($expected, (string) $outerBool);
+    }
+
+    /**
+     * @group elasticSearch
+     * @group query
+     *
+     * @expectedException InvalidArgumentException
+     */
+    public function testCreateBoolException(){
+        $builder = $this->builder;
+
+        $bool = $builder::createBool(['blah'], 'this filter doesnt exist');
     }
 
     /**

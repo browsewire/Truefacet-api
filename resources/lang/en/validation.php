@@ -85,6 +85,8 @@ return [
 	|
 	*/
 
+	'array_of_ints_or_int' => 'The :attribute must be an integer or array of integers.',
+
 	'custom' => [
 		'attribute-name' => [
 			'rule-name' => 'custom-message',

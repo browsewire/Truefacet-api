@@ -1,6 +1,8 @@
 <?php namespace App\Providers;
 
+use App\Services\Validation\CustomValidation;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\Validator;
 
 class AppServiceProvider extends ServiceProvider {
 
@@ -11,7 +13,11 @@ class AppServiceProvider extends ServiceProvider {
 	 */
 	public function boot()
 	{
-		//
+        // For custom validation rules
+        Validator::resolver(function($translator, $data, $rules, $messages)
+        {
+            return new CustomValidation($translator, $data, $rules, $messages);
+        });
 	}
 
 	/**

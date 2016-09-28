@@ -8,6 +8,11 @@ use Symfony\Component\Process\Exception\LogicException;
 
 trait Cacheable {
     /**
+     * @var int Default expiration time for Redis keys
+     */
+    public static $expirationTime = 86400;
+
+    /**
      * Gets and/or sets a Redis key/value. Stores a serialized version, and unserializes the retrieved value. When a
      * setter function is passed (as an anonymous function), the key will be set to the serialized result of the
      * function, BUT ONLY if isn't already set.
@@ -19,7 +24,11 @@ trait Cacheable {
      * @param int $expirationTime       When the key should expire, in seconds. Default: 24 hours
      * @return mixed|null|string
      */
-    public static function getFromCacheOrSet($key, callable $setterFunction = null, $expirationTime = Query::CACHED_QUERY_DEFAULT_EXPIRATION){
+    public static function getFromCacheOrSet($key, callable $setterFunction = null, $expirationTime = null){
+        if(!$expirationTime){
+            $expirationTime = static::$expirationTime;
+        }
+
         if($cachedValue = Redis::get($key)){
             $cachedValue = unserialize($cachedValue);
             return $cachedValue;
