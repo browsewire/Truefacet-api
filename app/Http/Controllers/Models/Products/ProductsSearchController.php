@@ -43,17 +43,28 @@ class ProductsSearchController extends ElasticSearchController {
         $builder = new Query();
         $magentoTranslator = App::make('App\Services\MagentoTranslator', [$builder]);
 
-        // Get the store IDs. This is cached
+        // Get Store IDs to filter by
         $storeIds = $magentoTranslator->getStoreIds($categoryId);
+
+        // Get all relevant categories. For example, if we get a category with sub-categories, the ES query should
+        // create a filter that includes ALL categories, not just the parent
+        $categoriesToFilter = $magentoTranslator->getChildCategoryIds($categoryId);
+        if($categoriesToFilter){
+            array_push($categoriesToFilter, $categoryId);
+        }
+        else{
+            $categoriesToFilter = [$categoryId];
+        }
+        // Note here that all categories are added as SHOULD (aka, OR) filters
+        foreach($categoriesToFilter as $categoryId){
+            $builder->addShouldFilter(new Term("categories", $categoryId));
+        }
 
         // Set common search values, such as index name, type, store id, etc
         $builder = $magentoTranslator->setCommonFilters($storeIds);
         $builder->setSearchIndex(MagentoTranslator::INDEX_ALIAS);
         $builder->setType($this->getEntityType());
 
-        // Request-specific filters
-
-        $builder->addMustFilter(new Term("categories", [$categoryId]));
         if($attributes){
             $searchArray = $magentoTranslator->buildSearchArray($attributes, $storeIds);
             $builder = $magentoTranslator->setAttributeFilters($searchArray);
