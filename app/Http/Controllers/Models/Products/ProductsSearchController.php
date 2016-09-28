@@ -23,7 +23,7 @@ class ProductsSearchController extends ElasticSearchController {
      */
     public function search(Request $request){
         $this->validateForJson($request, [
-            parent::PARAM_NAME_CATEGORY_ID.'' => 'required|arrayOfIntsOrInt',
+            parent::PARAM_NAME_CATEGORY_ID => 'required|arrayOfIntsOrInt',
             parent::PARAM_NAME_SIZE => 'integer',
             parent::PARAM_NAME_FROM => 'integer',
             parent::PARAM_NAME_ORDER => 'in:'.parent::ORDER_BY_NEW_ARRIVAL.','.parent::ORDER_BY_PRICE_ASC.','.parent::ORDER_BY_PRICE_DESC
@@ -41,10 +41,6 @@ class ProductsSearchController extends ElasticSearchController {
         }
 
         // Construct the ES Query Builder, as well as helper service
-        //
-        // Note here that the MagentoTranslator service is constructed with the actual $builder instance. All of the
-        // service's functions that modify the builder will modify it directly (ie, by reference). They'll return
-        // the modified $builder, so you can do `$builder = $translator->modifyIt()`, but it's not necessary
         $builder = new Query();
         $magentoTranslator = App::make('App\Services\MagentoTranslator', [$builder]);
 
@@ -54,12 +50,12 @@ class ProductsSearchController extends ElasticSearchController {
         // Set common search values, such as index name, type, store id, etc
         $builder->setSearchIndex(MagentoTranslator::INDEX_ALIAS);
         $builder->setType($this->getEntityType());
-        $magentoTranslator->setCommonFilters($storeIds);
+        $builder = $magentoTranslator->setCommonFilters($storeIds);
 
         // Request-specific filters
-        $magentoTranslator->setCategoryFilters($categoryIds);
+        $builder = $magentoTranslator->setCategoryFilters($categoryIds);
         if($attributes){
-            $magentoTranslator->setAttributeFilters($attributes, $storeIds);
+            $builder = $magentoTranslator->setAttributeFilters($attributes, $storeIds);
         }
 
         // Product-specific values
