@@ -196,24 +196,44 @@ class MagentoTranslator {
     }
 
     /**
-     * Returns all child category IDs, if any
+     * Returns all child category IDs, if any. Result is cached at each level.
      *
-     * @param string $categoryId Primary key value of CatalogCategoryEntity
+     * For example, in a tree structure such as:
+     *
+     *       13
+     *      /  \
+     *     8   12
+     *        /  \
+     *       60  61
+     *
+     * There will be a Redis key/value for all nodes, not just the root (13).
+     *
+     * @param string $categoryId    Primary key value of CatalogCategoryEntity
+     * @param array $childIds       All existing childIds that are known for this categoryId. Mainly used for the
+     *                              recursive functionality
      *
      * @return array Child category IDs. Empty array if none found
      */
     public function getChildCategoryIds($categoryId, $childIds=[]){
-        $children = CatalogCategoryEntity::getByParentId($categoryId);
+        $redisKey = Cacheable::getRedisKey($categoryId, 'childCategoryIds', CatalogCategoryEntity::$redisPrimaryKey);
 
-        if($children->count() > 0){
-            /** @var CatalogCategoryEntity $childCategory */
-            foreach ($children as $childCategory){
-                $childCategoryId = $childCategory->getKey();
+        // Can't use $this in closures, sadly
+        $self = $this;
+        $childIds = Cacheable::getFromCacheOrSet($redisKey, function() use ($categoryId, $childIds, $self){
+            $children = CatalogCategoryEntity::getByParentId($categoryId);
 
-                $childIds = $this->getChildCategoryIds($childCategoryId, $childIds);
-                $childIds[] = (string) $childCategoryId;
+            if($children->count() > 0){
+                /** @var CatalogCategoryEntity $childCategory */
+                foreach ($children as $childCategory){
+                    $childCategoryId = $childCategory->getKey();
+
+                    $childIds = $self->getChildCategoryIds($childCategoryId, $childIds);
+                    $childIds[] = (string) $childCategoryId;
+                }
             }
-        }
+
+            return $childIds;
+        }, Query::CACHED_QUERY_DEFAULT_EXPIRATION);
 
         return $childIds;
     }
