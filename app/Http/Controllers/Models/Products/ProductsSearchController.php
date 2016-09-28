@@ -23,17 +23,22 @@ class ProductsSearchController extends ElasticSearchController {
      */
     public function search(Request $request){
         $this->validateForJson($request, [
-            parent::PARAM_NAME_CATEGORY_ID => 'required|integer',
+            parent::PARAM_NAME_CATEGORY_ID.'' => 'required|arrayOfIntsOrInt',
             parent::PARAM_NAME_SIZE => 'integer',
             parent::PARAM_NAME_FROM => 'integer',
             parent::PARAM_NAME_ORDER => 'in:'.parent::ORDER_BY_NEW_ARRIVAL.','.parent::ORDER_BY_PRICE_ASC.','.parent::ORDER_BY_PRICE_DESC
         ]);
 
         $inputs = $this->parseSearchInputs($request);
-        $categoryId = $inputs[parent::PARAM_NAME_CATEGORY_ID];
+        $categoryIds = $inputs[parent::PARAM_NAME_CATEGORY_ID];
         $attributes = $inputs[parent::PARAM_NAME_ATTRIBUTES];
         $from = $inputs[parent::PARAM_NAME_FROM];
         $size = $inputs[parent::PARAM_NAME_SIZE];
+
+        // Normalize the categoryId value into array, as the input can be either a single integer, or an array of ints.
+        if(!is_array($categoryIds)){
+            $categoryIds = [$categoryIds];
+        }
 
         // Construct the ES Query Builder, as well as helper service
         //
@@ -43,31 +48,18 @@ class ProductsSearchController extends ElasticSearchController {
         $builder = new Query();
         $magentoTranslator = App::make('App\Services\MagentoTranslator', [$builder]);
 
-        // Get Store IDs to filter by
-        $storeIds = $magentoTranslator->getStoreIds($categoryId);
-
-        // Get all relevant categories. For example, if we get a category with sub-categories, the ES query should
-        // create a filter that includes ALL categories, not just the parent
-        $categoriesToFilter = $magentoTranslator->getChildCategoryIds($categoryId);
-        if($categoriesToFilter){
-            array_push($categoriesToFilter, $categoryId);
-        }
-        else{
-            $categoriesToFilter = [$categoryId];
-        }
-        // Note here that all categories are added as SHOULD (aka, OR) filters
-        foreach($categoriesToFilter as $categoryId){
-            $builder->addShouldFilter(new Term("categories", $categoryId));
-        }
+        // Store IDs
+        $storeIds = $magentoTranslator->getStoreIds();
 
         // Set common search values, such as index name, type, store id, etc
-        $builder = $magentoTranslator->setCommonFilters($storeIds);
         $builder->setSearchIndex(MagentoTranslator::INDEX_ALIAS);
         $builder->setType($this->getEntityType());
+        $magentoTranslator->setCommonFilters($storeIds);
 
+        // Request-specific filters
+        $magentoTranslator->setCategoryFilters($categoryIds);
         if($attributes){
-            $searchArray = $magentoTranslator->buildSearchArray($attributes, $storeIds);
-            $builder = $magentoTranslator->setAttributeFilters($searchArray);
+            $magentoTranslator->setAttributeFilters($attributes, $storeIds);
         }
 
         // Product-specific values
@@ -82,7 +74,6 @@ class ProductsSearchController extends ElasticSearchController {
         $builder->body()->sort( $this->getSearchSortOrder($request) );
         $builder->body()->from($from);
         $builder->body()->size($size);
-
 
         $esClient = Elasticsearch::connection(Elasticsearch::getDefaultConnection());
         $results = $esClient->search($builder);

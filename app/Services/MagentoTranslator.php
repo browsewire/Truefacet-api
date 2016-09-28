@@ -8,7 +8,6 @@ use App\Models\EavAttribute;
 use App\Models\ElasticSearch\Query;
 use App\Models\Traits\Cacheable;
 use Exception;
-use Illuminate\Support\Facades\Redis;
 use Log;
 use PHPFluent\ElasticQueryBuilder\Term;
 
@@ -28,6 +27,8 @@ class MagentoTranslator {
 
     const MAGENTO_PRODUCT_STATUS_1          = "1";
     const MAGENTO_RANGE_DELIMITER           = '-';
+    const MAGENTO_ADMIN_STORE_ID            = 0;
+    const MAGENTO_MAIN_STORE_ID             = 1;
     const MAGENTO_VISIBILITY_NOT_VISIBLE    = "1";
     const MAGENTO_VISIBILITY_IN_CATALOG     = "2";
     const MAGENTO_VISIBILITY_IN_SEARCH      = "3";
@@ -63,6 +64,144 @@ class MagentoTranslator {
     }
 
     /**
+     * Given a URL param's value from Magento, turn it into an ElasticSearch range query
+     *
+     *      e.g. - price=7000-9000  ===> {"range":{"price":{"gte":7000,"lte":9000}}}
+     *
+     * @param string $key       The key of a URL param (eg, "price" in example above)
+     * @param string $value     The value of a URL param (eg, "7000-9000 in example above)
+     *
+     * @return Query
+     */
+    public function createRange($key, $value){
+        $values = explode(self::MAGENTO_RANGE_DELIMITER, $value);
+        $gte = $values[0];
+        $lte = isset($values[1]) ? $values[1] : null;
+
+        return Query::createRange($key, $gte, null, $lte);
+    }
+
+    /**
+     * Get search index name from DB or Redis cache
+     *
+     * @return null
+     */
+    public function getIndexAlias(){
+        $config = CoreConfigData::getByPath('catalog/search/elasticsearch_alias');
+        if($config){
+            return $config->value;
+        }
+        else{
+            throw new ModelNotFoundException(CoreConfigData::class, 'Cannot retrieve ElasticSearch alias');
+        }
+    }
+
+    /**
+     * Array of store ids to make queries on. These are used to filter:
+     *  1. Filter search results
+     *  2. Filter attribute option values, when creating code=>id maps
+     *
+     * @param bool $idsToString Whether to cast the storeIds to strings or keep them as ints. Default: true
+     *
+     * @return array
+     *
+     * @see EavAttribute::getByCode()
+     * @see MagentoTranslator::setCommonFilters()
+     */
+    public function getStoreIds($idsToString = true){
+
+        return $idsToString ?
+            [(string) self::MAGENTO_ADMIN_STORE_ID, (string) self::MAGENTO_MAIN_STORE_ID] :
+            [self::MAGENTO_ADMIN_STORE_ID, self::MAGENTO_MAIN_STORE_ID];
+    }
+
+    /**
+     * @param array $attributes     Associative array of attribute codes => option_value_ids. This should be the output
+     *                              of EavAttribute::buildSearchArray
+     * @param array $storeIds       StoreIds used to filter the EavAttributeOptionValues, so we only get the option
+     *                              values from the relevant store(s)
+     * @param string $boolType      Type of Elasticsearch filter boolean.
+     *                              Accepted values are: "must", "should", "must not"
+     *
+     * @return Query
+     *
+     * @throws Exception When $boolType is not an accepted value
+     *
+     * @see EavAttribute::buildSearchArray
+     */
+    public function setAttributeFilters(array $attributes, array $storeIds, $boolType = self::ES_BOOLTYPE_MUST){
+        $attributes = $this->buildSearchArray($attributes, $storeIds);
+
+        foreach ($attributes as $attribCode => $attribOptionValues) {
+            $filter = null;
+            if($attribCode !== self::$attribValueIsRange){
+                $filter = new Term($attribCode, $attribOptionValues);
+            }
+            else{
+                $filter = $attribOptionValues;
+            }
+
+
+            switch ($boolType){
+                case self::ES_BOOLTYPE_MUST:
+                    $this->builder->addMustFilter($filter);
+                    break;
+                case self::ES_BOOLTYPE_MUST_NOT:
+                    $this->builder->addMustNotFilter($filter);
+                    break;
+                case self::ES_BOOLTYPE_SHOULD:
+                    $this->builder->addShouldFilter($filter);
+                    break;
+                default:
+                    throw new Exception("'$boolType' is an unsupported ElasticSearch boolean type");
+            }
+        }
+
+        return $this->builder;
+    }
+
+    /**
+     * Adds all category IDs, along with any child IDs, as SHOULD filters to the query
+     *
+     * @param $categoryIds
+     *
+     * @return Query
+     */
+    public function setCategoryFilters($categoryIds){
+        foreach ($categoryIds as $id){
+            $this->builder->addShouldFilter(new Term("categories", $id));
+
+            $childIdsArray = $this->getChildCategoryIds($id);
+            foreach($childIdsArray as $childId){
+                $this->builder->addShouldFilter(new Term("categories", $childId));
+            }
+        }
+
+        return $this->builder;
+    }
+
+    /**
+     * Sets the visibility, status, and storeID. These are filters that exist and/or have static values no matter the
+     * query.
+     *
+     * @param array $storeIds Store Ids to search on. Normally just "1", but sometimes both "1" and "0"
+     * @param array $visibility
+     * @param array $status
+     *
+     * @return Query
+     */
+    public function setCommonFilters(array $storeIds,
+                                     array $visibility = [self::MAGENTO_VISIBILITY_IN_CATALOG, self::MAGENTO_VISIBILITY_BOTH],
+                                     array $status = [self::MAGENTO_PRODUCT_STATUS_1]){
+
+        $this->builder->addMustFilter(new Term('store_id', $storeIds));
+        $this->builder->addMustFilter(new Term('visibility', $visibility));
+        $this->builder->addMustFilter(new Term('status', $status));
+
+        return $this->builder;
+    }
+
+    /**
      * Given an input array of attribute codes => attribute option values, this will convert that array to something
      * consumable by ElasticSearch by converting codes to IDs.
      *
@@ -79,7 +218,7 @@ class MagentoTranslator {
      *
      * @throws ModelNotFoundException
      */
-    public function buildSearchArray(array $attributes, array $storeIds){
+    private function buildSearchArray(array $attributes, array $storeIds){
         // Output array
         $searchArray = [];
 
@@ -127,75 +266,6 @@ class MagentoTranslator {
     }
 
     /**
-     * Given a URL param's value from Magento, turn it into an ElasticSearch range query
-     *
-     *      e.g. - price=7000-9000  ===> {"range":{"price":{"gte":7000,"lte":9000}}}
-     *
-     * @param string $key       The key of a URL param (eg, "price" in example above)
-     * @param string $value     The value of a URL param (eg, "7000-9000 in example above)
-     *
-     * @return Query
-     */
-    public function createRange($key, $value){
-        $values = explode(self::MAGENTO_RANGE_DELIMITER, $value);
-        $gte = $values[0];
-        $lte = isset($values[1]) ? $values[1] : null;
-
-        return Query::createRange($key, $gte, null, $lte);
-    }
-
-    /**
-     * Get search index name from DB or Redis cache
-     *
-     * @return null
-     */
-    public function getIndexAlias(){
-        $config = CoreConfigData::getByPath('catalog/search/elasticsearch_alias');
-        if($config){
-            return $config->value;
-        }
-        else{
-            throw new ModelNotFoundException(CoreConfigData::class, 'Cannot retrieve ElasticSearch alias');
-        }
-    }
-
-    /**
-     * Array of store ids that this category belongs to. Return values are cached
-     *
-     * @param string $categoryId ID ('entity_id') of the category model
-     * @param bool $idsToString Whether to cast the storeIds to strings or keep them as ints. Default: true
-     *
-     * @return array
-     */
-    public function getStoreIds($categoryId, $idsToString = true){
-        $redisKey = Cacheable::getRedisKey($categoryId, 'storeIds', CatalogCategoryEntity::$redisPrimaryKey);
-
-        $cachedValue = Redis::get($redisKey);
-
-        if($cachedValue){
-            $cachedValue = unserialize($cachedValue);
-            return $cachedValue;
-        }
-        else{
-            $varchars = CatalogCategoryEntityVarchar::getByCategoryId($categoryId);
-            $storeIds = [];
-
-            /** @var CatalogCategoryEntityVarchar $varchar */
-            foreach($varchars as $varchar){
-                $id = $varchar->store_id;
-                if(!isset($storeIds[$id])){
-                    $storeIds[] = $idsToString ? ((string) $id) : $id;
-                }
-            }
-
-            $serializedValue = serialize($storeIds);
-            Redis::set($redisKey, $serializedValue);
-
-            return $storeIds;
-        }
-    }
-
-    /**
      * Returns all child category IDs, if any. Result is cached at each level.
      *
      * For example, in a tree structure such as:
@@ -214,7 +284,7 @@ class MagentoTranslator {
      *
      * @return array Child category IDs. Empty array if none found
      */
-    public function getChildCategoryIds($categoryId, $childIds=[]){
+    private function getChildCategoryIds($categoryId, $childIds=[]){
         $redisKey = Cacheable::getRedisKey($categoryId, 'childCategoryIds', CatalogCategoryEntity::$redisPrimaryKey);
 
         // Can't use $this in closures, sadly
@@ -236,67 +306,5 @@ class MagentoTranslator {
         }, Query::CACHED_QUERY_DEFAULT_EXPIRATION);
 
         return $childIds;
-    }
-
-    /**
-     * @param array $attributes     Associative array of attribute codes => option_value_ids. This should be the output
-     *                              of EavAttribute::buildSearchArray
-     * @param string $boolType      Type of Elasticsearch filter boolean.
-     *                              Accepted values are: "must", "should", "must not"
-     *
-     * @return Query
-     *
-     * @throws Exception When $boolType is not an accepted value
-     *
-     * @see EavAttribute::buildSearchArray
-     */
-    public function setAttributeFilters(array $attributes, $boolType = self::ES_BOOLTYPE_MUST){
-        foreach ($attributes as $attribCode => $attribOptionValues) {
-            $filter = null;
-            if($attribCode !== self::$attribValueIsRange){
-                $filter = new Term($attribCode, $attribOptionValues);
-            }
-            else{
-                $filter = $attribOptionValues;
-            }
-
-
-            switch ($boolType){
-                case self::ES_BOOLTYPE_MUST:
-                    $this->builder->addMustFilter($filter);
-                    break;
-                case self::ES_BOOLTYPE_MUST_NOT:
-                    $this->builder->addMustNotFilter($filter);
-                    break;
-                case self::ES_BOOLTYPE_SHOULD:
-                    $this->builder->addShouldFilter($filter);
-                    break;
-                default:
-                    throw new Exception("'$boolType' is an unsupported ElasticSearch boolean type");
-            }
-        }
-
-        return $this->builder;
-    }
-
-    /**
-     * Sets the visibility, status, and storeID. These are filters that exist and/or have static values no matter the
-     * query.
-     *
-     * @param array $storeIds Store Ids to search on. Normally just "1", but sometimes both "1" and "0"
-     * @param array $visibility
-     * @param array $status
-     *
-     * @return Query
-     */
-    public function setCommonFilters(array $storeIds,
-                                     array $visibility = [self::MAGENTO_VISIBILITY_IN_CATALOG, self::MAGENTO_VISIBILITY_BOTH],
-                                     array $status = [self::MAGENTO_PRODUCT_STATUS_1]){
-
-        $this->builder->addMustFilter(new Term('visibility', $visibility));
-        $this->builder->addMustFilter(new Term('status', $status));
-        $this->builder->addMustFilter(new Term('store_id', $storeIds));
-
-        return $this->builder;
     }
 }
