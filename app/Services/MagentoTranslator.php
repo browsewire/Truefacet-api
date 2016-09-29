@@ -224,21 +224,35 @@ class MagentoTranslator {
     }
 
     /**
-     * Adds all category IDs, along with any child IDs, as SHOULD filters to the query
+     * Adds all category IDs, along with any child IDs, as SHOULD filters to the query. Result will be:
+     *      {
+     *        "must" : [
+     *          $commonFilters,
+     *          $attribAShould,
+     *          $attribBShould,
+     *          ...,
+     *          $categoriesShould
+     *        ]
+     *      }
      *
      * @param $categoryIds
      *
      * @return Query
      */
     public function setCategoryFilters($categoryIds){
+        $categoryTerms = [];
+
         foreach ($categoryIds as $id){
-            $this->builder->addShouldFilter(new Term("categories", $id));
+            $categoryTerms[] = new Term("categories", $id);
 
             $childIdsArray = $this->getChildCategoryIds($id);
             foreach($childIdsArray as $childId){
-                $this->builder->addShouldFilter(new Term("categories", $childId));
+                $categoryTerms[] = new Term("categories", $childId);
             }
         }
+
+        $categoryShouldBlock = Query::createBool($categoryTerms, Query::BOOLTYPE_SHOULD);
+        $this->builder->addMustFilter($categoryShouldBlock);
 
         return $this->builder;
     }
