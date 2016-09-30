@@ -1,8 +1,11 @@
 <?php
 
+use App\Models\ElasticSearch\Queries\BoolQuery;
+use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
 use App\Services\MagentoTranslator;
 use Illuminate\Foundation\Application;
+use PHPFluent\ElasticQueryBuilder\Term;
 
 class MagentoTranslatorTest extends TestCase {
     // Handles rollback of any db changes
@@ -79,7 +82,7 @@ class MagentoTranslatorTest extends TestCase {
      *
      * @group test
      */
-    public function testSetAttributeFilters()
+    public function testBuildAttributeFilters()
     {
         $attributes = [
             'attribA' => ['233'],
@@ -87,7 +90,7 @@ class MagentoTranslatorTest extends TestCase {
         ];
 
         // TODO jordan redo with proper test DB objects
-        //$query = $this->translator->setAttributeFilters($attributes);
+        //$query = $this->translator->buildAttributeFilters($attributes);
 
         //$this->assertEquals('{"body":{"query":{"filtered":{"filter":{"bool":{"must":[{"term":{"attribA":["233"]}},{"term":{"attribB":["123","456"]}}]}}}}}}', (string) $query);
     }
@@ -96,16 +99,55 @@ class MagentoTranslatorTest extends TestCase {
      * @group elasticSearch
      * @group magentoTranslator
      */
-    public function testSetCommonFilters(){
+    public function testBuildCommonFilters(){
 
         $translator = clone $this->translator;
-        $query = $translator->setCommonFilters(["1", "3"]);
-        $this->assertEquals('{"body":{"query":{"filtered":{"filter":{"bool":{"must":[{"term":{"store_id":["1","3"]}},{"term":{"visibility":["2","4"]}},{"term":{"status":["1"]}}]}}}}}}', (string) $query);
+        $boolQuery = new BoolQuery();
+        $query = $translator->buildCommonFilters($boolQuery, ["1", "3"]);
+        $this->assertEquals('{"bool":{"_cache":true,"must":[{"term":{"store_id":["1","3"]}},{"term":{"visibility":["2","4"]}},{"term":{"status":["1"]}}]}}', (string) $query);
 
         $translator->setQuery(new Query());
         $testVisibility = "5";
         $testStatus = "90";
-        $query = $translator->setCommonFilters(["1", "3"], [$testVisibility], [$testStatus]);
-        $this->assertEquals('{"body":{"query":{"filtered":{"filter":{"bool":{"must":[{"term":{"store_id":["1","3"]}},{"term":{"visibility":["'.$testVisibility.'"]}},{"term":{"status":["'.$testStatus.'"]}}]}}}}}}', (string) $query);
+        $boolQuery = new BoolQuery();
+        $query = $translator->buildCommonFilters($boolQuery, ["1", "3"], [$testVisibility], [$testStatus]);
+        $this->assertEquals('{"bool":{"_cache":true,"must":[{"term":{"store_id":["1","3"]}},{"term":{"visibility":["'.$testVisibility.'"]}},{"term":{"status":["'.$testStatus.'"]}}]}}', (string) $query);
+    }
+
+    /**
+     * @group elasticSearch
+     * @group magentoTranslator
+     */
+    public function testBuildMatchQuery(){
+        $testSearchValue = 'where is the Batman';
+
+        $translator = clone $this->translator;
+        $query = $translator->buildMultiMatchQuery($testSearchValue);
+        $this->assertEquals('{"multi_match":{"fields":'.json_encode(MagentoTranslator::$whiteListedSearchFields).',"query":"'.$testSearchValue.'"}}', (string) $query);
+    }
+
+    /**
+     * @group elasticSearch
+     * @group magentoTranslator
+     */
+    public function testSetCustomSearchVals(){
+        $translator = clone $this->translator;
+        $testSearchValue = 'where is the Batman';
+        $testSearchFields = ['penguin','riddler','killer croc','firefly'];
+        $testBool = new BoolQuery(false);
+        $testBool->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('testKeyA', 'testValA'));
+        $testMultiMatch = new MultiMatchQuery($testSearchFields,$testSearchValue);
+        $query = $translator->setCustomSearchVals($testBool,$testMultiMatch);
+        $this->assertEquals('{"body":{"min_score":'.json_encode(MagentoTranslator::SEARCH_MIN_SCORE).',"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":false,"must":[{"term":{"testKeyA":"testValA"}}]}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}}}', (string) $query);
+
+        $translator = clone $this->translator;
+        $testSearchValue = 'where is the Batman';
+        $testSearchFields = ['penguin','riddler','killer croc','firefly'];
+        $testBool = new BoolQuery(false);
+        $testBoolClauses = [new Term('testKeyA', 'testValA'), new Term('testKeyB', 'testValB'), new Term('testKeyC', 'testValC')];
+        $testBool->addMultipleClauses(BoolQuery::BOOLTYPE_MUST, $testBoolClauses);
+        $testMultiMatch = new MultiMatchQuery($testSearchFields,$testSearchValue);
+        $query = $translator->setCustomSearchVals($testBool,$testMultiMatch,35.1);
+        $this->assertEquals('{"body":{"min_score":'.json_encode(35.1).',"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":false,"must":'.json_encode($testBoolClauses).'}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}}}', (string) $query);
     }
 }

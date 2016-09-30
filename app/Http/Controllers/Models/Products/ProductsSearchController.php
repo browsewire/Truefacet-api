@@ -2,13 +2,13 @@
 
 use App;
 use App\Http\Controllers\ElasticSearch\ElasticSearchController;
+use App\Models\ElasticSearch\Filters\FilteredClause;
+use App\Models\ElasticSearch\Queries\BoolQuery;
 use App\Models\ElasticSearch\Query;
 use App\Services\MagentoTranslator;
 use Elasticsearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use PHPFluent\ElasticQueryBuilder\Term;
-use stdClass;
 
 class ProductsSearchController extends ElasticSearchController {
     protected $entityType = 'product';
@@ -32,6 +32,7 @@ class ProductsSearchController extends ElasticSearchController {
         $inputs = $this->parseSearchInputs($request);
         $categoryIds = $inputs[parent::PARAM_NAME_CATEGORY_ID];
         $attributes = $inputs[parent::PARAM_NAME_ATTRIBUTES];
+        $searchValue = $inputs[parent::PARAM_NAME_TEXT_SEARCH];
         $from = $inputs[parent::PARAM_NAME_FROM];
         $size = $inputs[parent::PARAM_NAME_SIZE];
 
@@ -42,29 +43,32 @@ class ProductsSearchController extends ElasticSearchController {
 
         // Construct the ES Query Builder, as well as helper service
         $builder = new Query();
+        /** @var MagentoTranslator $magentoTranslator */
         $magentoTranslator = App::make('App\Services\MagentoTranslator', [$builder]);
 
         // Store IDs
         $storeIds = $magentoTranslator->getStoreIds();
 
-        // Set common search values, such as index name, type, store id, etc
+        // Common search values for Products
         $builder->setSearchIndex(MagentoTranslator::INDEX_ALIAS);
         $builder->setType($this->getEntityType());
-        $builder = $magentoTranslator->setCommonFilters($storeIds);
 
-        // Request-specific filters
-        $builder = $magentoTranslator->setCategoryFilters($categoryIds);
+        // Filters
+        $boolQuery = new BoolQuery(true);
+        $boolQuery = $magentoTranslator->buildCommonFilters($boolQuery, $storeIds);
+        $boolQuery = $magentoTranslator->buildCategoryFilters($boolQuery, $categoryIds);
+
         if($attributes){
-            $builder = $magentoTranslator->setAttributeFilters($attributes, $storeIds);
+            $boolQuery = $magentoTranslator->buildAttributeFilters($boolQuery, $attributes, $storeIds);
         }
 
+        if($searchValue){
+            $searchValue = $magentoTranslator->buildMultiMatchQuery($searchValue);
+        }
+
+        $builder = $magentoTranslator->setCustomSearchVals($boolQuery, $searchValue);
+
         // Product-specific values
-        $builder->body()->query()->filtered()->query()->bool()->must(
-            [
-                "match_all" => new stdClass()
-            ]
-        );
-        $builder->body()->query()->filtered()->filter()->bool()->_cache(true);
         $builder->body()->fields(["_source"]);
         $builder->body()->track_scores(true);
         $builder->body()->sort( $this->getSearchSortOrder($request) );

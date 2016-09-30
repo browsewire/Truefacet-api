@@ -8,14 +8,10 @@ use PHPFluent\ElasticQueryBuilder\Query as PHPFluentQuery;
 /**
  * Class Query
  *
- * Convenience functions to build ElasticSearch queries
+ * Convenience functions to build ElasticSearch queries. Based on ElasticSearch 1.7
  */
 class Query extends PHPFluentQuery
 {
-    const BOOLTYPE_MUST                  = 'must';
-    const BOOLTYPE_MUST_NOT              = 'must_not';
-    const BOOLTYPE_SHOULD                = 'should';
-
     public function __call($field, $value)
     {
         $data = new self;
@@ -31,6 +27,16 @@ class Query extends PHPFluentQuery
 
 
         return $this->$field;
+    }
+
+    /**
+     * Returns the root of this query type. This is meant to be overriden by each child. For example, a 'filtered query'
+     * will return a root of { "filtered" : {} }
+     *
+     * @return mixed
+     */
+    public function getRoot(){
+        return $this->multi_match();
     }
 
     /**
@@ -61,85 +67,15 @@ class Query extends PHPFluentQuery
     }
 
     /**
-     * Adds/Appends a MUST filter to search fields (AND)
+     * Set all results to have a specific minimum score
      *
-     * This is added in body->query->filtered->filter->bool->must[ "term" => [key=>value] ]
-     *
-     * @param mixed $newFilter  Should be valid JSON, or something that can be json_encoded properly
-     * @param bool $replace     Set to true to replace any existing filters
+     * @param float $score
+     * @return $this
      */
-    public function addMustFilter($newFilter, $replace=false){
-        $existingFilter = $this->body()->query()->filtered()->filter()->bool()->must();
-        if(!$replace && ((array) $existingFilter === $existingFilter)){
-            // If there's already filters, append
-            array_push($existingFilter, $newFilter);
-            $this->body()->query()->filtered()->filter()->bool()->must($existingFilter);
-        }
-        else {
-            // if this node hasn't been set yet, set it
-            $this->body()->query()->filtered()->filter()->bool()->must([$newFilter]);
-        }
-    }
+    public function setMinScore($score){
+        $this->min_score($score);
 
-    /**
-     * Adds/Appends a MUST_NOT filter to search fields (NOT)
-     *
-     * This is added in body->query->filtered->filter->bool->must_not[ "term" => [key=>value] ]
-     *
-     * @param mixed $newFilter  Should be valid JSON, or something that can be json_encoded properly
-     * @param bool $replace     Set to true to replace any existing filters
-     */
-    public function addMustNotFilter($newFilter, $replace=false){
-        $existingFilter = $this->body()->query()->filtered()->filter()->bool()->must_not();
-        if(!$replace && ((array) $existingFilter === $existingFilter)){
-            // If there's already filters, append
-            array_push($existingFilter, $newFilter);
-            $this->body()->query()->filtered()->filter()->bool()->must_not($existingFilter);
-        }
-        else {
-            // if this node hasn't been set yet, set it
-            $this->body()->query()->filtered()->filter()->bool()->must_not([$newFilter]);
-        }
-    }
-
-    /**
-     * Adds/Appends a SHOULD filter to search fields (OR)
-     *
-     * This is added in body->query->filtered->filter->bool->should[ "term" => [key=>value] ]
-     *
-     * @param mixed $newFilter  Should be valid JSON, or something that can be json_encoded properly
-     * @param bool $replace     Set to true to replace any existing filters
-     */
-    public function addShouldFilter($newFilter, $replace=false){
-        $existingFilter = $this->body()->query()->filtered()->filter()->bool()->should();
-        if(!$replace && ((array) $existingFilter === $existingFilter)){
-            // If there's already filters, append
-            array_push($existingFilter, $newFilter);
-            $this->body()->query()->filtered()->filter()->bool()->should($existingFilter);
-        }
-        else {
-            // if this node hasn't been set yet, set it
-            $this->body()->query()->filtered()->filter()->bool()->should([$newFilter]);
-        }
-    }
-
-    /**
-     * Creates a bool query fragment
-     *
-     * @param string $type
-     * @param array $newFilters
-     *
-     * @return Query
-     */
-    public static function createBool(array $newFilters, $type){
-        if($type !== self::BOOLTYPE_MUST && $type !== self::BOOLTYPE_MUST_NOT && $type !== self::BOOLTYPE_SHOULD){
-            throw new InvalidArgumentException("'$type' is not a valid ElasticSearch boolean type");
-        }
-
-        $query = new Query();
-        $query->bool()->$type($newFilters);
-
-        return $query;
+        return $this;
     }
 
     /**
