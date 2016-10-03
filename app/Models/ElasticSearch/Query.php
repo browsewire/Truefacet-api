@@ -36,7 +36,7 @@ class Query extends PHPFluentQuery
      * @return mixed
      */
     public function getRoot(){
-        return $this->multi_match();
+        return $this;
     }
 
     /**

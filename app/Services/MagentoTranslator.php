@@ -52,6 +52,9 @@ class MagentoTranslator {
         'options_box_and_paper_en',
         'category_name_en',
         'options_watch_material_type_en',
+        'options_jewellery_type_en',
+        'options_jewelry_material_type_en',
+        'options_metal_type_en',
     ];
 
     /** @var Query $builder */
