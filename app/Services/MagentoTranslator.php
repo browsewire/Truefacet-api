@@ -4,9 +4,11 @@ use App\Exceptions\Models\ModelNotFoundException;
 use App\Models\CatalogCategoryEntity;
 use App\Models\CoreConfigData;
 use App\Models\EavAttribute;
+use App\Models\ElasticSearch\Filters\FilteredClause;
+use App\Models\ElasticSearch\Queries\BoolQuery;
+use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
 use App\Models\Traits\Cacheable;
-use Exception;
 use InvalidArgumentException;
 use Log;
 use PHPFluent\ElasticQueryBuilder\Term;
@@ -17,12 +19,6 @@ use PHPFluent\ElasticQueryBuilder\Term;
  * @package App\Services
  */
 class MagentoTranslator {
-    /**
-     * @var array $attribValueIsRange Special case, where the value of the input parameter is actually a value range,
-     * rather than being an option ID or an option value
-     **/
-    public static $attribValueIsRange = 'price';
-
     const INDEX_ALIAS = 'elasticsearch_brew';
 
     const MAGENTO_PRODUCT_STATUS_1          = "1";
@@ -33,6 +29,33 @@ class MagentoTranslator {
     const MAGENTO_VISIBILITY_IN_CATALOG     = "2";
     const MAGENTO_VISIBILITY_IN_SEARCH      = "3";
     const MAGENTO_VISIBILITY_BOTH           = "4";
+
+    // Minimum score of search results. Only used when there is a 'match' query (aka, search parameter). type: float.
+    const SEARCH_MIN_SCORE                = 1.0;
+
+    /**
+     * @var array $attribValueIsRange Special case, where the value of the input parameter is actually a value range,
+     * rather than being an option ID or an option value
+     **/
+    public static $attribValueIsRange = 'price';
+    /**
+     * @var array Will only search the following fields when doing a full-text search (ie, 'match' query)
+     */
+    public static $whiteListedSearchFields = [
+        'sku',
+        'name_en',
+        'serial_en',
+        'model_en',
+        'description_en',
+        'options_condition_en',
+        'options_manufacturer_en',
+        'options_box_and_paper_en',
+        'category_name_en',
+        'options_watch_material_type_en',
+        'options_jewellery_type_en',
+        'options_jewelry_material_type_en',
+        'options_metal_type_en',
+    ];
 
     /** @var Query $builder */
     private $builder = null;
@@ -132,17 +155,18 @@ class MagentoTranslator {
      *  - Everything fails silently. If an EavAttribute does not exist for a code, it will be logged, but not throw an
      *    exception
      *
-     * @param array $attributes     Associative array of attribute codes => option_value_ids
-     * @param array $storeIds       StoreIds used to filter the EavAttributeOptionValues, so we only get the option
-     *                              values from the relevant store(s)
-     * @param string $boolType      Type of Elasticsearch filter boolean for the outer bool. Accepted values are:
+     * @param BoolQuery $boolQuery      BoolQuery to modify. Passed by reference
+     * @param array $attributes         Associative array of attribute codes => option_value_ids
+     * @param array $storeIds           StoreIds used to filter the EavAttributeOptionValues, so we only get the option
+     *                                  values from the relevant store(s)
+     * @param string $boolType          Type of Elasticsearch filter boolean for the outer bool. Accepted values are:
      *                                  "must", "should", "must not"
      *
-     * @return Query
+     * @return BoolQuery
      *
      * @throws InvalidArgumentException When $boolType is not an accepted value
      */
-    public function setAttributeFilters(array $attributes, array $storeIds, $boolType = Query::BOOLTYPE_MUST){
+    public function buildAttributeFilters(BoolQuery &$boolQuery, array $attributes, array $storeIds, $boolType = BoolQuery::BOOLTYPE_MUST){
 
         foreach ($attributes as $attribCode => $attribOptionValues) {
             $attribute = EavAttribute::getByCode($attribCode, $storeIds, true);
@@ -192,27 +216,15 @@ class MagentoTranslator {
                         }
                     }
 
-                    $attribFilter = Query::createBool($filtersToAdd, Query::BOOLTYPE_SHOULD);
+                    $attribFilter = new BoolQuery();
+                    $attribFilter->addMultipleClauses(BoolQuery::BOOLTYPE_SHOULD, $filtersToAdd);
                 }
 
                 // Part 2:
                 // -------
                 // 1. Add each attribute filter into a parent boolean block. So it becomes:
                 //          { must: [ $should_attribA, $should_attribB, $range_attribC, ... ] }
-
-                switch ($boolType){
-                    case Query::BOOLTYPE_MUST:
-                        $this->builder->addMustFilter($attribFilter);
-                        break;
-                    case Query::BOOLTYPE_MUST_NOT:
-                        $this->builder->addMustNotFilter($attribFilter);
-                        break;
-                    case Query::BOOLTYPE_SHOULD:
-                        $this->builder->addShouldFilter($attribFilter);
-                        break;
-                    default:
-                        throw new InvalidArgumentException("'$boolType' is an unsupported ElasticSearch boolean type");
-                }
+                $boolQuery->addSingleClause($boolType, $attribFilter);
 
             }
             else{
@@ -220,7 +232,7 @@ class MagentoTranslator {
             }
         }
 
-        return $this->builder;
+        return $boolQuery;
     }
 
     /**
@@ -235,11 +247,13 @@ class MagentoTranslator {
      *        ]
      *      }
      *
-     * @param $categoryIds
+     * @param BoolQuery $boolQuery  BoolQuery to modify. Passed by reference
+     * @param array $categoryIds    Array of categoryIds. Even if there's only one categoryId, it should still be '
+     *                              passed as an array
      *
-     * @return Query
+     * @return BoolQuery
      */
-    public function setCategoryFilters($categoryIds){
+    public function buildCategoryFilters(BoolQuery &$boolQuery, array $categoryIds){
         $categoryTerms = [];
 
         foreach ($categoryIds as $id){
@@ -251,29 +265,78 @@ class MagentoTranslator {
             }
         }
 
-        $categoryShouldBlock = Query::createBool($categoryTerms, Query::BOOLTYPE_SHOULD);
-        $this->builder->addMustFilter($categoryShouldBlock);
+        $shouldBlock = new BoolQuery();
+        $shouldBlock->addMultipleClauses(BoolQuery::BOOLTYPE_SHOULD, $categoryTerms);
 
-        return $this->builder;
+        $boolQuery->addSingleClause(BoolQuery::BOOLTYPE_MUST, $shouldBlock);
+
+        return $boolQuery;
     }
 
     /**
      * Sets the visibility, status, and storeID. These are filters that exist and/or have static values no matter the
-     * query.
+     * query. Note that $boolQuery is passed by reference.
      *
-     * @param array $storeIds Store Ids to search on. Normally just "1", but sometimes both "1" and "0"
-     * @param array $visibility
-     * @param array $status
+     * @param BoolQuery $boolQuery      BoolQuery to change. Passed by reference
+     * @param array $storeIds           Store Ids to search on. Normally just "1", but sometimes both "1" and "0"
+     * @param array $visibility         Magento visibility types to query on. See self::MAGENTO_VISIBILITY_*
+     * @param array $status             Magento product status, such as enabled/disabled. See See self::MAGENTO_PRODUCT_STATUS_*
      *
-     * @return Query
+     * @return BoolQuery
      */
-    public function setCommonFilters(array $storeIds,
+    public function buildCommonFilters(BoolQuery &$boolQuery,
+                                     array $storeIds,
                                      array $visibility = [self::MAGENTO_VISIBILITY_IN_CATALOG, self::MAGENTO_VISIBILITY_BOTH],
                                      array $status = [self::MAGENTO_PRODUCT_STATUS_1]){
 
-        $this->builder->addMustFilter(new Term('store_id', $storeIds));
-        $this->builder->addMustFilter(new Term('visibility', $visibility));
-        $this->builder->addMustFilter(new Term('status', $status));
+        $boolQuery->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('store_id', $storeIds));
+        $boolQuery->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('visibility', $visibility));
+        $boolQuery->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('status', $status));
+
+        return $boolQuery;
+    }
+
+    /**
+     * Builds 'multi_match' query from a Magento search box (in the UI). Per Magento logic, this searches only the
+     * whitelisted fields
+     *
+     * @param string $searchValue The value to search for
+     *
+     * @return MultiMatchQuery
+     *
+     * @see MagentoTranslator::$whiteListedSearchFields
+     */
+    public function buildMultiMatchQuery($searchValue){
+        return (new MultiMatchQuery(self::$whiteListedSearchFields, $searchValue));
+    }
+
+    /**
+     * Dumps `bool` clauses into a filtered->filter block, and optionally, a full-text `multi_match` clause, to the
+     * final ES search query
+     *
+     * @param BoolQuery $boolQuery
+     * @param MultiMatchQuery $multiMatchQuery  Default: null
+     * @param float $minScore                   Minimum score of search results. Only set when $multiMatchQuery is set
+     *
+     * @return Query Modified query
+     */
+    public function setCustomSearchVals(BoolQuery $boolQuery, MultiMatchQuery $multiMatchQuery = null, $minScore = self::SEARCH_MIN_SCORE){
+        // $filteredClause will eventually be tacked onto:
+        //      body()->query()->bool()->must()->filtered()->[...]
+        $filteredClause = new FilteredClause();
+        $filteredClause->addFilter($boolQuery);
+
+        $mustClauseContents = [
+            $filteredClause
+        ];
+
+        // If there is a search query (see ElasticSearchController::PARAM_NAME_TEXT_SEARCH)
+        if($multiMatchQuery){
+            array_push($mustClauseContents, $multiMatchQuery);
+            $this->builder->body()->setMinScore($minScore);
+        }
+
+        $this->builder->body()->query()->bool()->must($mustClauseContents);
 
         return $this->builder;
     }

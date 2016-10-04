@@ -40,6 +40,8 @@ abstract class ElasticSearchController extends Controller
     const PARAM_NAME_CATEGORY_ID = 'categoryId';
     // Page number for paged ES results
     const PARAM_NAME_FROM = 'p';
+    // Whatever might've been typed in the search box. aka, an ElasticSearch 'match' query
+    const PARAM_NAME_TEXT_SEARCH = 'q';
     // How to order search results. Note that by default, results are ordered by ID, descending
     const PARAM_NAME_ORDER = 'order';
     // Number of search results per page
@@ -64,15 +66,17 @@ abstract class ElasticSearchController extends Controller
      */
     public function parseSearchInputs(Request $request){
         return [
-            self::PARAM_NAME_CATEGORY_ID => $request->input(self::PARAM_NAME_CATEGORY_ID),
             self::PARAM_NAME_ATTRIBUTES => $request->except([
                 self::PARAM_NAME_CATEGORY_ID,
                 self::PARAM_NAME_FROM,
+                self::PARAM_NAME_TEXT_SEARCH,
                 self::PARAM_NAME_ORDER,
                 self::PARAM_NAME_SIZE,
             ]),
-            self::PARAM_NAME_SIZE => $request->has(self::PARAM_NAME_SIZE) ? $request->input(self::PARAM_NAME_SIZE) : self::PAGING_DEFAULT_SIZE,
+            self::PARAM_NAME_CATEGORY_ID => $request->input(self::PARAM_NAME_CATEGORY_ID),
             self::PARAM_NAME_FROM => $request->has(self::PARAM_NAME_FROM) ? $request->input(self::PARAM_NAME_FROM) : self::PAGING_DEFAULT_FROM,
+            self::PARAM_NAME_TEXT_SEARCH => $request->input(self::PARAM_NAME_TEXT_SEARCH),
+            self::PARAM_NAME_SIZE => $request->has(self::PARAM_NAME_SIZE) ? $request->input(self::PARAM_NAME_SIZE) : self::PAGING_DEFAULT_SIZE,
         ];
     }
 
