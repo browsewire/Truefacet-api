@@ -6,6 +6,7 @@ use App\Models\Traits\Cacheable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Class EavAttribute
@@ -91,19 +92,35 @@ class EavAttribute extends Model
      *          ...,
      *      ]
      *
+     * @param string $attributeCode Attribute code
+     * @param array $storeIds       Array of store IDs, to help constrain which option values are returned
      *
      * @return array
      */
-    public function buildAttributeValuesMap(){
-        $redisKey = static::getRedisKey($this->getKey(), 'attributeValuesMap');
+    public static function buildAttributeValuesMap($attributeCode, array $storeIds){
+        $redisKey = static::getRedisKey("$attributeCode.attributeValuesMap", 'storeIds='.implode('|', $storeIds));
 
-        $optionValues = $this->optionValues;
-        $mappings = static::getFromCacheOrSet($redisKey, function() use ($optionValues){
+        $mappings = static::getFromCacheOrSet($redisKey, function() use ($attributeCode, $storeIds){
+            $attributes = EavAttribute::getByCode($attributeCode, $storeIds, true);
+
             $mappings = [];
+            if($attributes){
+                if($attributes instanceof EavAttribute){
+                    $attributes = [$attributes];
+                }
 
-            /** @var EavAttributeOptionValue $value */
-            foreach($optionValues as $value){
-                $mappings[$value->value] = $value->option_id;
+                /** @var EavAttribute $attribute */
+                foreach($attributes as $attribute){
+                    $optionValues = $attribute->optionValues;
+
+                    /** @var EavAttributeOptionValue $value */
+                    foreach($optionValues as $value){
+                        $mappings[$value->value] = $value->option_id;
+                    }
+                }
+            }
+            else{
+                Log::error('Attribute with entity_code of '.$attributeCode.' not found. Try checking ElasticSearchController::parseSearchInputs, and make sure it\'s in the blacklist of "attributes".');
             }
 
             return $mappings;
@@ -149,7 +166,7 @@ class EavAttribute extends Model
 
             return $attribute
                 ->where('attribute_code', '=', $attributeCode)
-                ->first();
+                ->get();
         });
 
         return $value;

@@ -9,6 +9,7 @@ use App\Models\ElasticSearch\Queries\BoolQuery;
 use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
 use App\Models\Traits\Cacheable;
+use Illuminate\Database\Eloquent\Collection;
 use InvalidArgumentException;
 use Log;
 use PHPFluent\ElasticQueryBuilder\Term;
@@ -138,13 +139,16 @@ class MagentoTranslator {
      * Given an input array of attribute codes => attribute_option_values, this will build up an ES query filtering
      * them.
      *
-     * Step 1: Look up the correct ID for the value:
-     *      [ "gender" => ["Mens","Womens"] ] ==> [ "gender" => ["233","234"] ]
+     * Step 1: Build the attribute code's `option_value` => `option_value_id` mapping
+     *      "gender" => ["Mens" => "233", "Womens" => "234", "Unisex" => "235"]
      *
-     * Step 2: Separate each code's values into SHOULD blocks:
-     *      [ "gender" => ["233","234"] ] ==> {should: ["gender": "233"], should: ["gender": "234"]}
+     * Step 2: Convert each "code" => "values" pair into a Term("code", "option_id"):
+     *      [ "gender" => ["Mens","Unisex"] ] ==> [ Term("gender","233"), Term("gender","235") ]
      *
-     * Step 3: Stitch all SHOULD blocks into a parent MUST block. MUST can be changed via the $boolType param
+     * Step 3: Stitch all Terms into one big SHOULD block:
+     *      [ Term233, Term235 ] => bool->should->( { Term233 }, { Term235 } )
+     *
+     * Step 4: Stitch all SHOULD blocks into a parent MUST block. MUST can be changed via the $boolType param
      *      $shouldBlock_gender, $shouldBlock_attribA ==> {must: [$shouldBlock_gender, $shouldBlock_attribA, ...]}
      *
      * Things to note
@@ -169,67 +173,60 @@ class MagentoTranslator {
     public function buildAttributeFilters(BoolQuery &$boolQuery, array $attributes, array $storeIds, $boolType = BoolQuery::BOOLTYPE_MUST){
 
         foreach ($attributes as $attribCode => $attribOptionValues) {
-            $attribute = EavAttribute::getByCode($attribCode, $storeIds, true);
+            // The code, which is the key of the URL param, like 'gender' or 'brand'
+            $attribCode = (string) $attribCode;
+            $attribFilter = null;
 
+            // When the attribCode is 'price', there is no value map. Instead, it's an ES range
+            //      e.g. {range: {gte: x, lte: y}}
+            if($attribCode === self::$attribValueIsRange){
+                $prices = explode(self::MAGENTO_RANGE_DELIMITER, $attribOptionValues[0]);
+                $gte = $prices[0];
+                $lte = isset($prices[1]) ? $prices[1] : null;
 
-            if($attribute || ($attribCode === self::$attribValueIsRange)){
-                // The code, which is the key of the URL param, like 'gender' or 'brand'
-                $attribCode = (string) $attribCode;
-                $attribFilter = null;
-                // Part 1:
-                // ---------
-                // 1. Prepare each attribute_code/option_value pair, so that it first becomes a attribute_code/option_id
-                // 2. When a code has multiple values (n), turn all of them into n SHOULD blocks. So we have
-                //    something like {should: [codeA: value1], should: [codeA: value2], ...}
-                //    Exceptions are ranges, which get turned into a {range: {gte: x, lte: y}}
+                // Returns a NEW query, that looks like: {"range":{"price":{"gte":7000,"lte":9000}}}
+                $range = Query::createRange($attribCode, $gte, null, $lte);
 
-                // When the attribCode is 'price', there is no value map. Instead, it's an ES range
-                if($attribCode === self::$attribValueIsRange){
-                    $prices = explode(self::MAGENTO_RANGE_DELIMITER, $attribOptionValues[0]);
-                    $gte = $prices[0];
-                    $lte = isset($prices[1]) ? $prices[1] : null;
-
-                    // Returns a NEW query, that looks like: {"range":{"price":{"gte":7000,"lte":9000}}}
-                    $range = Query::createRange($attribCode, $gte, null, $lte);
-
-                    $attribFilter = $range;
-                }
-                else{
-                    // Dictionary used to match option value to option ID
-                    $optionValuesMap = $attribute->buildAttributeValuesMap();
-                    $filtersToAdd = [];
-
-                    foreach ($attribOptionValues as $attribValue){
-                        // When the attrib option value is found in the map, use the ID. If not found, just use the
-                        // value. This is necessary for certain attribs like 'color', which use the option_id
-                        // instead of the option's value.
-                        //
-                        // As an example, normally:
-                        //      manufacturer=Cartier    *becomes*   Term("manufacturer", "4766")
-                        // But for things like 'color' which already are passed in as IDs:
-                        //      color=123               *stays*     Term("color", "123")
-                        if(array_key_exists($attribValue, $optionValuesMap)){
-                            $filtersToAdd[] = new Term($attribCode, (string) $optionValuesMap[$attribValue]);
-                        }
-                        else{
-                            $filtersToAdd[] = new Term($attribCode, (string) $attribValue);
-                        }
-                    }
-
-                    $attribFilter = new BoolQuery();
-                    $attribFilter->addMultipleClauses(BoolQuery::BOOLTYPE_SHOULD, $filtersToAdd);
-                }
-
-                // Part 2:
-                // -------
-                // 1. Add each attribute filter into a parent boolean block. So it becomes:
-                //          { must: [ $should_attribA, $should_attribB, $range_attribC, ... ] }
-                $boolQuery->addSingleClause($boolType, $attribFilter);
-
+                $attribFilter = $range;
             }
             else{
-                Log::error('Attribute with entity_code of '.$attribCode.' not found. Try checking ElasticSearchController::parseSearchInputs, and make sure it\'s in the blacklist of "attributes".');
+                // Part 1: Build attribute map
+                // ----------------------------
+                // Dictionary used to match option value to option ID
+                $optionValuesMap = EavAttribute::buildAttributeValuesMap($attribCode, $storeIds);
+
+                $filtersToAdd = [];
+
+                foreach ($attribOptionValues as $attribValue){
+                    // Part 2: Make the terms
+                    // -----------------------
+                    // When the attrib option value is found in the map, use the ID. If not found, just use the
+                    // value. This is necessary for certain attribs like 'color', which use the option_id
+                    // instead of the option's value.
+                    //
+                    // As an example, normally:
+                    //      manufacturer=Cartier    *becomes*   Term("manufacturer", "4766")
+                    // But for things like 'color' which already are passed in as IDs:
+                    //      color=123               *stays*     Term("color", "123")
+                    if(array_key_exists($attribValue, $optionValuesMap)){
+                        $filtersToAdd[] = new Term($attribCode, (string) $optionValuesMap[$attribValue]);
+                    }
+                    else{
+                        $filtersToAdd[] = new Term($attribCode, (string) $attribValue);
+                    }
+                }
+
+                // Part 3: Add all the terms into a SHOULD block
+                // ----------------------------------------------
+                $attribFilter = new BoolQuery();
+                $attribFilter->addMultipleClauses(BoolQuery::BOOLTYPE_SHOULD, $filtersToAdd);
             }
+
+            // Part 4: Add all should blocks into MUST
+            // ------------------------------------------
+            // Add each attribute filter into a parent boolean block. So it becomes:
+            //      { must: [ $should_attribA, $should_attribB, $range_attribC, ... ] }
+            $boolQuery->addSingleClause($boolType, $attribFilter);
         }
 
         return $boolQuery;

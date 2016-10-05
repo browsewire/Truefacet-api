@@ -7,7 +7,8 @@
 	"require": {
 		"laravel/framework": "5.1.*",
 		"cviebrock/laravel-elasticsearch": "^1.2",
-		"phpfluent/elastic-query-builder": "^1.0"
+		"phpfluent/elastic-query-builder": "^1.0",
+		"predis/predis": "^1.1"
 	},
 	"require-dev": {
 		"ignasbernotas/laravel-model-generator": "^1",
@@ -39,8 +40,6 @@
 		],
 		"post-update-cmd": [
 			"php artisan clear-compiled",
-			"php artisan ide-helper:generate",
-			"php artisan ide-helper:meta",
 			"php artisan optimize"
 		],
 		"post-create-project-cmd": [
