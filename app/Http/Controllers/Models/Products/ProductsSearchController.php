@@ -22,29 +22,13 @@ class ProductsSearchController extends ElasticSearchController {
      * @return JsonResponse
      */
     public function search(Request $request){
-        $this->validateForJson($request, [
-            parent::PARAM_NAME_CATEGORY_ID => 'arrayOfIntsOrInt|required_without:'.parent::PARAM_NAME_TEXT_SEARCH,
-            parent::PARAM_NAME_FROM => 'integer',
-            parent::PARAM_NAME_ORDER => 'in:'.parent::ORDER_BY_NEW_ARRIVAL.','.parent::ORDER_BY_PRICE_ASC.','.parent::ORDER_BY_PRICE_DESC,
-            parent::PARAM_NAME_SIZE => 'integer',
-            parent::PARAM_NAME_TEXT_SEARCH => 'string|min:2|required_without:'.parent::PARAM_NAME_CATEGORY_ID,
-
-        ]);
-
-        $inputs = $this->parseSearchInputs($request);
-        $categoryIds = $inputs[parent::PARAM_NAME_CATEGORY_ID];
-        $attributes = $inputs[parent::PARAM_NAME_ATTRIBUTES];
-        $searchValue = $inputs[parent::PARAM_NAME_TEXT_SEARCH];
-        $from = $inputs[parent::PARAM_NAME_FROM];
-        $size = $inputs[parent::PARAM_NAME_SIZE];
-
-        // Normalize the categoryId value into array, as the input can be either a single integer, or an array of ints.
-        if(!is_null($categoryIds) && !is_array($categoryIds)){
-            $categoryIds = [$categoryIds];
-        }
+        $categoryIds = $this->categoryIds;
+        $attributes = $this->attributes;
+        $searchValue = $this->searchValue;
 
         // Construct the ES Query Builder, as well as helper service
         $builder = new Query();
+
         /** @var MagentoTranslator $magentoTranslator */
         $magentoTranslator = App::make('App\Services\MagentoTranslator', [$builder]);
 
@@ -77,15 +61,23 @@ class ProductsSearchController extends ElasticSearchController {
         $builder->body()->fields(["_source"]);
         $builder->body()->track_scores(true);
         $builder->body()->sort( $this->getSearchSortOrder($request) );
-        $builder->body()->from($from);
-        $builder->body()->size($size);
+        $builder->body()->from($this->pagingFrom);
+        $builder->body()->size($this->pagingSize);
 
         $esClient = Elasticsearch::connection(Elasticsearch::getDefaultConnection());
         $results = $esClient->search($builder);
 
-        return new JsonResponse([
-            'data' => $results
+        $response = new JsonResponse([
+            'data' => $results,
+            'query' => (string) $builder
         ]);
+
+        if($callback = $this->callback){
+            return $response->setCallback($callback);
+        }
+        else{
+            return $response;
+        }
     }
 
 }

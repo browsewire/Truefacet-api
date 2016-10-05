@@ -173,9 +173,24 @@ class MagentoTranslator {
     public function buildAttributeFilters(BoolQuery &$boolQuery, array $attributes, array $storeIds, $boolType = BoolQuery::BOOLTYPE_MUST){
 
         foreach ($attributes as $attribCode => $attribOptionValues) {
+            /** @var Collection $foundAttributes */
+            // If no attribute is found for the code, then skip all rest of logic
+            $foundAttributes = EavAttribute::getByCode($attribCode, $storeIds, true);
+            if(!$foundAttributes ||
+                (($foundAttributes instanceof Collection) && ($foundAttributes->count() == 0))){
+                continue;
+            }
+            unset($foundAttributes);
+
             // The code, which is the key of the URL param, like 'gender' or 'brand'
             $attribCode = (string) $attribCode;
             $attribFilter = null;
+
+            // Normalize attrib values to be arrays. This helps support input params where value is a string, as opposed
+            // to an array. Note that these are always raw values, so it's always array or string
+            if(!is_array($attribOptionValues)){
+                $attribOptionValues = [$attribOptionValues];
+            }
 
             // When the attribCode is 'price', there is no value map. Instead, it's an ES range
             //      e.g. {range: {gte: x, lte: y}}
