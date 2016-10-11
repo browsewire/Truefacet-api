@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ElasticSearch\ElasticSearchController;
 use App\Models\CatalogCategoryEntity;
 use App\Models\EavAttribute;
 use App\Models\EavAttributeOption;
@@ -8,6 +9,7 @@ use App\Models\ElasticSearch\Queries\BoolQuery;
 use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
 use App\Services\MagentoTranslator;
+use Carbon\Carbon;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use PHPFluent\ElasticQueryBuilder\Term;
@@ -110,7 +112,7 @@ class MagentoTranslatorTest extends TestCase {
             'attribA' => [$attribA_Option1, $attribA_Option2],
             'attribB' => [$attribB_Option1]
         ];
-        $boolQuery = new BoolQuery();
+        $boolQuery = new BoolQuery(true);
 
         // DO IT!
         $query = $this->translator->buildAttributeFilters($boolQuery, $attributes, [$store]);
@@ -127,7 +129,7 @@ class MagentoTranslatorTest extends TestCase {
         $attributes = [
             'price' => [$lowerPrice.'-'.$upperPrice]
         ];
-        $boolQuery = new BoolQuery();
+        $boolQuery = new BoolQuery(true);
         $query = $this->translator->buildAttributeFilters($boolQuery, $attributes, [$store]);
 
         $expected = sprintf('{"bool":{"_cache":true,"must":[{"range":{"price":{"gte":"%s","lte":"%s"}}}]}}', $lowerPrice, $upperPrice);
@@ -164,7 +166,7 @@ class MagentoTranslatorTest extends TestCase {
         $catA_child_child2->save();
 
         // And the boolquery
-        $boolQuery = new BoolQuery();
+        $boolQuery = new BoolQuery(true);
 
         $result = $this->translator->buildCategoryFilters($boolQuery, [$catA->getKey(), $catB->getKey()]);
         $categoryShoulds = sprintf('{"term":{"categories":%s}},{"term":{"categories":%s}},{"term":{"categories":%s}},{"term":{"categories":%s}},{"term":{"categories":%s}},{"term":{"categories":%s}}',
@@ -187,14 +189,14 @@ class MagentoTranslatorTest extends TestCase {
         $translator = clone $this->translator;
         $boolQuery = new BoolQuery();
         $query = $translator->buildCommonFilters($boolQuery, ["1", "3"]);
-        $this->assertEquals('{"bool":{"_cache":true,"must":[{"term":{"store_id":["1","3"]}},{"term":{"visibility":["2","4"]}},{"term":{"status":["1"]}}]}}', (string) $query);
+        $this->assertEquals('{"bool":{"must":[{"term":{"store_id":["1","3"]}},{"term":{"visibility":["2","4"]}},{"term":{"status":["1"]}}]}}', (string) $query);
 
         $translator->setQuery(new Query());
         $testVisibility = "5";
         $testStatus = "90";
         $boolQuery = new BoolQuery();
         $query = $translator->buildCommonFilters($boolQuery, ["1", "3"], [$testVisibility], [$testStatus]);
-        $this->assertEquals('{"bool":{"_cache":true,"must":[{"term":{"store_id":["1","3"]}},{"term":{"visibility":["'.$testVisibility.'"]}},{"term":{"status":["'.$testStatus.'"]}}]}}', (string) $query);
+        $this->assertEquals('{"bool":{"must":[{"term":{"store_id":["1","3"]}},{"term":{"visibility":["'.$testVisibility.'"]}},{"term":{"status":["'.$testStatus.'"]}}]}}', (string) $query);
     }
 
     /**
@@ -207,6 +209,76 @@ class MagentoTranslatorTest extends TestCase {
         $translator = clone $this->translator;
         $query = $translator->buildMultiMatchQuery($testSearchValue);
         $this->assertEquals('{"multi_match":{"fields":'.json_encode(MagentoTranslator::$whiteListedSearchFields).',"query":"'.$testSearchValue.'"}}', (string) $query);
+    }
+
+    /**
+     * @group elasticSearch
+     * @group magentoTranslator
+     */
+    public function testBuildSearchOrder(){
+        $translator = clone $this->translator;
+
+        // ElasticSearchController::ORDER_BY_PRICE_DESC
+        $resultArray = $translator->buildSearchSortOrder(ElasticSearchController::ORDER_BY_PRICE_DESC);
+        $expected = [
+            'price' => [
+                "order" => "desc",
+                "missing" => "_last",
+                "ignore_unmapped" => true
+            ],
+            '_score' => 'desc'
+        ];
+        $this->assertEquals($expected, $resultArray);
+
+        // ElasticSearchController::ORDER_BY_PRICE_ASC
+        $resultArray = $translator->buildSearchSortOrder(ElasticSearchController::ORDER_BY_PRICE_ASC);
+        $expected = [
+            'price' => [
+                "order" => "asc",
+                "missing" => "_last",
+                "ignore_unmapped" => true
+            ],
+            '_score' => 'desc'
+        ];
+        $this->assertEquals($expected, $resultArray);
+
+        // ElasticSearchController::ORDER_BY_NEW_ARRIVAL
+        $resultArray = $translator->buildSearchSortOrder(ElasticSearchController::ORDER_BY_NEW_ARRIVAL);
+        $expected = [
+            'id' => [
+                "order" => "desc",
+                "missing" => "_last",
+                "ignore_unmapped" => true
+            ],
+            '_score' => 'desc'
+        ];
+        $this->assertEquals($expected, $resultArray);
+
+        // ElasticSearchController::ORDER_BY_POSITION
+        // Fake categories
+        $testCatA = new CatalogCategoryEntity();
+        $testCatA->save();
+        $singleCat = [$testCatA->getKey()];
+        // Set them in the translator
+        $testBool = new BoolQuery(true);
+        $testBool->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('testKeyA', 'testValA'));
+        $testBool = $translator->buildCategoryFilters($testBool, $singleCat);
+        // Now test it
+        $resultArray = $translator->buildSearchSortOrder(ElasticSearchController::ORDER_BY_POSITION);
+        $expected = [
+            'position_category_'.$testCatA->getKey() => [
+                "order" => "asc",
+                "missing" => "_last",
+                "unmapped_type" => "long"
+            ],
+            'id' => [
+                "order" => "desc",
+                "missing" => "_last",
+                "ignore_unmapped" => true
+            ],
+            '_score' => 'desc'
+        ];
+        $this->assertEquals($expected, $resultArray);
     }
 
     /**
@@ -232,5 +304,53 @@ class MagentoTranslatorTest extends TestCase {
         $testMultiMatch = new MultiMatchQuery($testSearchFields,$testSearchValue);
         $query = $translator->setCustomSearchVals($testBool,$testMultiMatch,35.1);
         $this->assertEquals('{"body":{"min_score":'.json_encode(35.1).',"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":false,"must":'.json_encode($testBoolClauses).'}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}}}', (string) $query);
+    }
+
+    /**
+     * @group elasticSearch
+     * @group magentoTranslator
+     */
+    public function testBuildRandomized(){
+        $testCatA = new CatalogCategoryEntity();
+        $testCatA->save();
+        $testCatB = new CatalogCategoryEntity();
+        $testCatB->save();
+
+        $singleCat = [$testCatA->getKey()];
+        $multiCats = [$testCatA->getKey(),$testCatB->getKey()];
+
+        $translator = clone $this->translator;
+        $testSearchValue = 'where is the Batman';
+        $testSearchFields = ['penguin','riddler','killer croc','firefly'];
+
+        // Do NOT randomize, as we pass in multiple category IDs
+        // Main Bool
+        $testBool = new BoolQuery(true);
+        $testBool->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('testKeyA', 'testValA'));
+        // Add categories to bool
+        $translator->buildCategoryFilters($testBool, $multiCats);
+        // Create multimatch
+        $testMultiMatch = new MultiMatchQuery($testSearchFields,$testSearchValue);
+        // Combine the bool and multimatch
+        $query = $translator->setCustomSearchVals($testBool,$testMultiMatch);
+        //
+        $this->assertEquals('{"body":{"min_score":1,"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":true,"must":[{"term":{"testKeyA":"testValA"}},{"bool":{"_cache":true,"should":[{"term":{"categories":'.$testCatA->getKey().'}},{"term":{"categories":'.$testCatB->getKey().'}}]}}]}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}}}', (string) $query);
+
+        // DO Randomize, we only pass in one cat ID
+        $testBool = new BoolQuery(true);
+        $testBool->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('testKeyA', 'testValA'));
+        $seedString = Carbon::now()->format('YFd_l');
+
+        // Add categories to bool
+        $testBool = $translator->buildCategoryFilters($testBool, $singleCat);
+        // Create multimatch
+        $testMultiMatch = new MultiMatchQuery($testSearchFields,$testSearchValue);
+        // Combine the bool and multimatch
+        $query = $translator->setCustomSearchVals($testBool,$testMultiMatch);
+        //
+        $innerQuery = '{"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":true,"must":[{"term":{"testKeyA":"testValA"}},{"bool":{"_cache":true,"should":[{"term":{"categories":'.$testCatA->getKey().'}}]}}]}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}';
+        $outer = '{"body":{"min_score":1,"query":{"functionScore":'.$innerQuery.',"functions":[{"random_score":{"seed":"'.$seedString.'"}}],"score_mode":"sum"}}}}';
+        $this->assertEquals($outer, (string) $query);
+
     }
 }

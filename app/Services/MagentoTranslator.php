@@ -1,6 +1,7 @@
 <?php namespace App\Services;
 
 use App\Exceptions\Models\ModelNotFoundException;
+use App\Http\Controllers\ElasticSearch\ElasticSearchController;
 use App\Models\CatalogCategoryEntity;
 use App\Models\CoreConfigData;
 use App\Models\EavAttribute;
@@ -9,7 +10,9 @@ use App\Models\ElasticSearch\Queries\BoolQuery;
 use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
 use App\Models\Traits\Cacheable;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Log;
 use PHPFluent\ElasticQueryBuilder\Term;
@@ -61,6 +64,13 @@ class MagentoTranslator {
     /** @var string Index name of ES queries */
     private $indexAlias = null;
 
+    /** @var bool   Determines whether the results are randomized. Results are only randomized when there's just one
+     *              categoryId passed in. If there is no categoryId present, or there are multiple categories
+     *              passed in via the Request, then this is false
+     */
+    private $shouldRandomize = false;
+    private $categoryToRandomize = null;
+
     public function __construct(Query $builder)
     {
         $this->builder = $builder;
@@ -81,6 +91,36 @@ class MagentoTranslator {
         $this->builder = $query;
 
         return $this->builder;
+    }
+
+    /**
+     * Whether the ElasticSearch query results should be randomized. Note: this value is set with buildCategoryFilters
+     *
+     * @return bool
+     *
+     * @see MagentoTranslator::buildCategoryFilters()
+     */
+    public function getShouldRandomize(){
+        return $this->shouldRandomize;
+    }
+
+    /**
+     * Gets the field name for the category to randomize results on. This is set with buildCategoryFilters
+     * <br><br>
+     * Note that results are ordered first by position, then by score. The randomization only occurs at the score
+     * level. Meaning even when randomized, the hits are still ordered by position
+     *
+     * @return string|null Returns null if we should not randomize anything in the first place
+     *
+     * @see MagentoTranslator::buildCategoryFilters()
+     */
+    public function getCategoryToRandomize(){
+        if($this->getShouldRandomize()){
+            return 'position_category_'.$this->categoryToRandomize;
+        }
+        else{
+            return null;
+        }
     }
 
     /**
@@ -245,7 +285,7 @@ class MagentoTranslator {
 
                 // Part 3: Add all the terms into a SHOULD block
                 // ----------------------------------------------
-                $attribFilter = new BoolQuery();
+                $attribFilter = new BoolQuery(true);
                 $attribFilter->addMultipleClauses(BoolQuery::BOOLTYPE_SHOULD, $filtersToAdd);
             }
 
@@ -260,7 +300,10 @@ class MagentoTranslator {
     }
 
     /**
-     * Adds all category IDs, along with any child IDs, as SHOULD filters to the query. Result will be:
+     * Builds category filters and sets category-specific behavior for the query
+     *
+     * 1. Adds all category IDs, along with any child IDs, as SHOULD filters to the query. Result will be:
+     *
      *      {
      *        "must" : [
      *          $commonFilters,
@@ -271,13 +314,27 @@ class MagentoTranslator {
      *        ]
      *      }
      *
+     * 2. Sets whether we should randomize the results from the ElasticSearch query. Should only randomize if there's
+     *    at least one and only one categoryId
+     * 3. Sets the categoryId to randomize on
+     *
      * @param BoolQuery $boolQuery  BoolQuery to modify. Passed by reference
-     * @param array $categoryIds    Array of categoryIds. Even if there's only one categoryId, it should still be '
+     * @param array $categoryIds    Array of categoryIds. Even if there's only one categoryId, it should still be
      *                              passed as an array
      *
      * @return BoolQuery
+     *
+     * @see MagentoTranslator::getShouldRandomize()
+     * @see MagentoTranslator::getCategoryToRandomize()
      */
     public function buildCategoryFilters(BoolQuery &$boolQuery, array $categoryIds){
+        // Whether we should randomize the results
+        $this->shouldRandomize = !(empty($categoryIds) || count($categoryIds) > 1);
+        if($this->shouldRandomize){
+            // Set category ID to randomize on. This is used to create the field name.
+            $this->categoryToRandomize = $categoryIds[0];
+        }
+
         $categoryTerms = [];
 
         foreach ($categoryIds as $id){
@@ -291,7 +348,7 @@ class MagentoTranslator {
             }
         }
 
-        $shouldBlock = new BoolQuery();
+        $shouldBlock = new BoolQuery(true);
         $shouldBlock->addMultipleClauses(BoolQuery::BOOLTYPE_SHOULD, $categoryTerms);
 
         $boolQuery->addSingleClause(BoolQuery::BOOLTYPE_MUST, $shouldBlock);
@@ -337,6 +394,70 @@ class MagentoTranslator {
     }
 
     /**
+     * Builds sorting array. The return value can be set directly into a Query block. For example:
+     *      $query = new Query();
+     *      $query->body()->$sort($returnValue);
+     *
+     * @param string $orderBy   "Order by" value. See ElasticSearchController::ORDER_BY*. The value is set during
+     *                          controller construction (ie, right as request comes in). If no value is present,
+     *                          a default value is set (ElasticSearchController::DEFAULT_ORDER)
+     *
+     * @return array
+     *
+     * @see ElasticSearchController::__construct
+     */
+    public function buildSearchSortOrder($orderBy){
+        $sortArray = [];
+
+         if(!is_null($orderBy)){
+            switch ($orderBy){
+                case ElasticSearchController::ORDER_BY_PRICE_DESC:
+                    $sortArray['price'] = [
+                        "order" => "desc",
+                        "missing" => "_last",
+                        "ignore_unmapped" => true
+                    ];
+                    break;
+                case ElasticSearchController::ORDER_BY_PRICE_ASC:
+                    $sortArray['price'] = [
+                        "order" => "asc",
+                        "missing" => "_last",
+                        "ignore_unmapped" => true
+                    ];
+                    break;
+                case ElasticSearchController::ORDER_BY_NEW_ARRIVAL:
+                    $sortArray['id'] = [
+                        "order" => "desc",
+                        "missing" => "_last",
+                        "ignore_unmapped" => true
+                    ];
+                    break;
+                // Intentional fall-through, as the default is always to order new arrivals by desc order
+                case ElasticSearchController::ORDER_BY_POSITION:
+                default:
+                    if($this->getShouldRandomize()){
+                        $positionFieldName = $this->getCategoryToRandomize();
+                        // Note that the order of operations here is important. Should order first by position, then by ID
+                        // and then lastly, by score
+                        $sortArray[$positionFieldName] = [
+                            "order" => "asc",
+                            "missing" => "_last",
+                            "unmapped_type" => "long"
+                        ];
+                    }
+                    // 'id' is the integer form of 'entity_id'
+                    $sortArray['id'] = [
+                        "order" => "desc",
+                        "missing" => "_last",
+                        "ignore_unmapped" => true
+                    ];
+            }
+        }
+
+        return array_add($sortArray, "_score", "desc");
+    }
+
+    /**
      * Dumps `bool` clauses into a filtered->filter block, and optionally, a full-text `multi_match` clause, to the
      * final ES search query
      *
@@ -362,9 +483,55 @@ class MagentoTranslator {
             $this->builder->body()->setMinScore($minScore);
         }
 
-        $this->builder->body()->query()->bool()->must($mustClauseContents);
+        $mainCriteria = new BoolQuery(null);
+        $mainCriteria->addSingleClause(BoolQuery::BOOLTYPE_MUST, $mustClauseContents);
+
+        if(!$this->getShouldRandomize()){
+            $this->builder->body()->query($mainCriteria);
+        }
+        else{
+            $functionScore = $this->buildRandomizationClause($mainCriteria);
+            $this->builder->body()->query($functionScore);
+        }
 
         return $this->builder;
+    }
+
+    /**
+     * Wraps a query block into a "function_score" query. Normally, $mainCriteria would be the block containing both
+     * the "bool" and "filter" queries that are used to define the search results. The end result will be:
+     *
+     *      "function_score": {
+     *          <<$mainCriteria>>,
+     *          "score_mode": "sum",
+     *          "functions": {
+     *              "random_score"{
+     *                  "seed": $todaysDate
+     *              }
+     *          }
+     *      }
+     *
+     * @param Query $mainCriteria   Query block that will be wrapped in a "function_score" block. Typically contains
+     *                              your main block of bools and filters that define your search results
+     *
+     * @return Query    A "function_score" block wrapped around $mainCriteria
+     */
+    private function buildRandomizationClause(Query $mainCriteria){
+        // Random seed is current date of form: 1900December01_Saturday
+        $randomSeed = Carbon::now()->format('YFd_l');
+
+        $functionScore = new Query();
+        $functionScore->functionScore()->query($mainCriteria);
+
+        $randomScoreClause = new Query();
+        $randomScoreClause->random_score()->seed = $randomSeed;
+        $functionScore->functionScore()->functions([
+            $randomScoreClause
+        ]);
+
+        $functionScore->functionScore()->score_mode = 'sum';
+
+        return $functionScore;
     }
 
     /**

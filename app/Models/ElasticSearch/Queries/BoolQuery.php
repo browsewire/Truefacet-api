@@ -19,10 +19,16 @@ class BoolQuery extends Query
     /**
      * BoolQuery constructor.
      *
-     * @param bool $shouldCache Whether the results of the bool query should be cached
+     * @param bool|null $shouldCache    Whether the results of the bool query should be cached. If null, the _cache will
+     *                                  not be set. This is used for bool queries, where a _cache property isn't
+     *                                  supported
      */
-    public function __construct($shouldCache=true){
-        return $this->bool()->_cache = $shouldCache;
+    public function __construct($shouldCache=null){
+        if(is_bool($shouldCache)){
+            $this->getRoot()->_cache = $shouldCache;
+        }
+
+        return $this->getRoot();
     }
 
     public function getRoot()
@@ -93,7 +99,12 @@ class BoolQuery extends Query
         }
         else {
             // if this node hasn't been set yet, set it
-            $this->getRoot()->$type([$newContent]);
+            if(!is_array($newContent)){
+                // If $newContent is already an array, don't "cast" it into an array again. ie, prevents situations
+                // such as $type([[$newContent]]) (note the double array)
+                $newContent = [$newContent];
+            }
+            $this->getRoot()->$type($newContent);
         }
 
         return $this->getRoot()->$type();

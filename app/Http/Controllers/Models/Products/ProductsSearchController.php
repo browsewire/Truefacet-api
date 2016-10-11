@@ -2,13 +2,11 @@
 
 use App;
 use App\Http\Controllers\ElasticSearch\ElasticSearchController;
-use App\Models\ElasticSearch\Filters\FilteredClause;
 use App\Models\ElasticSearch\Queries\BoolQuery;
 use App\Models\ElasticSearch\Query;
 use App\Models\Traits\Cacheable;
 use App\Services\MagentoTranslator;
 use Elasticsearch;
-use Hash;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -27,7 +25,9 @@ class ProductsSearchController extends ElasticSearchController {
      */
     public function search(Request $request){
         $inputHash = serialize($request->input());
-        $results = self::getFromCacheOrSet($inputHash, function() use ($request){
+
+        $builder = null;
+        $results = self::getFromCacheOrSet($inputHash, function() use ($request, &$builder){
             $categoryIds = $this->categoryIds;
             $attributes = $this->attributes;
             $searchValue = $this->searchValue;
@@ -66,23 +66,29 @@ class ProductsSearchController extends ElasticSearchController {
             // Product-specific values
             $builder->body()->fields(["_source"]);
             $builder->body()->track_scores(true);
-            $builder->body()->sort( $this->getSearchSortOrder($request) );
+            $builder->body()->sort( $magentoTranslator->buildSearchSortOrder($this->orderBy) );
             $builder->body()->from($this->pagingFrom);
             $builder->body()->size($this->pagingSize);
 
             $esClient = Elasticsearch::connection(Elasticsearch::getDefaultConnection());
             return $esClient->search($builder);
-        });
+        }, self::EXPIRATION_TIME_RESULTS);
 
-        $response = new JsonResponse([
+        // In debug mode, the query string is outputted in the response
+        $responseData = [
             'data' => $results
-        ]);
+        ];
+        if(filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOLEAN)){
+            // In debug mode, print out the query string
+            // If value of query is empty string, it means the result was cached. Need to clear cache
+            $responseData['query'] = (string) $builder;
+        }
 
         if($callback = $this->callback){
-            return $response->setCallback($callback);
+            return (new JsonResponse($responseData))->setCallback($callback);
         }
         else{
-            return $response;
+            return (new JsonResponse($responseData));
         }
     }
 
