@@ -28,8 +28,6 @@
         "App\\Providers\\EventServiceProvider",
         "App\\Providers\\ElasticSearchServiceProvider",
         "App\\Providers\\RouteServiceProvider",
-        "Way\\Generators\\GeneratorsServiceProvider",
-        "Xethron\\MigrationsGenerator\\MigrationsGeneratorServiceProvider",
         "Cviebrock\\LaravelElasticsearch\\ServiceProvider"
     ],
     "eager": [
@@ -50,8 +48,6 @@
         "App\\Providers\\EventServiceProvider",
         "App\\Providers\\ElasticSearchServiceProvider",
         "App\\Providers\\RouteServiceProvider",
-        "Way\\Generators\\GeneratorsServiceProvider",
-        "Xethron\\MigrationsGenerator\\MigrationsGeneratorServiceProvider",
         "Cviebrock\\LaravelElasticsearch\\ServiceProvider"
     ],
     "deferred": {
