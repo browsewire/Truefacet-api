@@ -79,8 +79,6 @@ class MagentoTranslatorTest extends TestCase {
     /**
      * @group elasticSearch
      * @group magentoTranslator
-     *
-     * @group test
      */
     public function testBuildAttributeFilters()
     {
