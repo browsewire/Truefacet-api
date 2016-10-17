@@ -149,8 +149,6 @@ return [
         /*
          * Third-party Providers...
          */
-        'Way\Generators\GeneratorsServiceProvider',
-        'Xethron\MigrationsGenerator\MigrationsGeneratorServiceProvider',
         'Cviebrock\LaravelElasticsearch\ServiceProvider',
 	],
 
