@@ -1,3 +1,4 @@
+
 ## Truefacet API
 
 #### Setup
@@ -30,7 +31,11 @@
 
 1. Create two copies of *.env.example*: 
     - *.env*
-    - *.env.local*
+    - *.env.local* (or *.env.{{environmentName}}*
+    The variable piece, {{environmentName}}, can be any arbitrary string. With the exception of: 
+        - `testing` (unit-testing)
+        - `local` (local development. loads some dev classes like generating migration files. This will cause errors if you ran composer with `--no-dev`) )
+        - `production` (production. some artisan commands will require a --force option to prevent bad things. eg, `migrate:rollback` will delete your tables)
 2. The *.env* file should only contain the APP_ENV key and value, whereas *.env.local* will contain all other keys, and have your local values. The `APP_ENV` variable should be set to `local` for local development. For production, you should have a file named *.env.production* (the string value matters).
 	1. If `APP_DEBUG=true`, any exceptions thrown when hitting API endpoints will result in detailed error messages rendered on your browser. Additionally, ElasticSearch endpoints will output the ES query as a string.
     These will not show up if hit via an AJAX request. The logic for this is located in `${this project directory}/app/Exceptions/Handler.php`
@@ -58,10 +63,53 @@
 	- `php artisan key:generate`
 4. If you're using an IDE like PHPStorm or Intellij IDEA, you can run the following so that the IDE can properly hint methods for Laravel Facades
 	- `php artisan ide-helper:generate` 
+5. Environment file config (aka, your *.env.{{environmentName}}* file). Make sure to set the correct values for your environment file. For production, APP_DEBUG should be `false`. If there are any spaces within your values, use double quotes.
+    - e.g. - `KEY_KEY="my value"` ***not*** `KEY_KEY=my value`
 
+
+    
 --- 
 
 #### Hitting endpoints
 
 1. All available routes will be in the *routes.php* file, located in `${this project directory}/app/Http`. For example, the product search endpoint should be available at:
     http://truefacet-api.com/api/products/search
+    
+--- 
+
+#### Unit testing
+
+1. On OS X, install phpunit via `brew install phpunit`
+2. The test database will need to be created manually. Match the db config with the one on production (as of this writing, default).
+3. Unit tests can be run via `phpunit`. To only run specific ones, there are multiple groups set up, which can be run individually via `phpunit --group {{groupName}}`
+4. Only select tables have migration files (see below). To create additional migration files, run `php artisan migrate:generate --tables={{comma seperated list of tables}} --env=local`. You will need to do this on the `local` environment, and have development packages installed (via `composer install`)
+
+For now, only the following tables have migration files (basically, the category and product tables, and all their auxiliary tables):
+    
+    core_store
+    core_config_data
+    eav_attribute
+    eav_attribute_group
+    eav_attribute_label
+    eav_attribute_option
+    eav_attribute_option_value
+    eav_attribute_set
+    eav_entity
+    eav_entity_attribute
+    eav_entity_datetime
+    eav_entity_decimal
+    eav_entity_int
+    eav_entity_store
+    eav_entity_text
+    eav_entity_type
+    eav_entity_varchar
+    catalog_category_entity
+    catalog_category_entity_datetime
+    catalog_category_entity_decimal
+    catalog_category_entity_int
+    catalog_category_entity_text
+    catalog_category_entity_varchar
+    catalog_category_product
+    catalog_product_entity
+	
+	
