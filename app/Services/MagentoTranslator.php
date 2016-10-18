@@ -185,15 +185,6 @@ class MagentoTranslator {
     public function buildAttributeFilters(BoolQuery &$boolQuery, array $attributes, array $storeIds, $boolType = BoolQuery::BOOLTYPE_MUST){
 
         foreach ($attributes as $attribCode => $attribOptionValues) {
-            /** @var Collection $foundAttributes */
-            // If no attribute is found for the code, then skip all rest of logic
-            $foundAttributes = EavAttribute::getByCode($attribCode, $storeIds, true);
-            if(!$foundAttributes ||
-                (($foundAttributes instanceof Collection) && ($foundAttributes->count() == 0))){
-                continue;
-            }
-            unset($foundAttributes);
-
             // The code, which is the key of the URL param, like 'gender' or 'brand'
             $attribCode = (string) $attribCode;
             $attribFilter = null;
@@ -217,6 +208,15 @@ class MagentoTranslator {
                 $attribFilter = $range;
             }
             else{
+                // If no attribute is found for the code, then skip all rest of logic
+                /** @var Collection $foundAttributes */
+                $foundAttributes = EavAttribute::getByCode($attribCode, $storeIds, true);
+                if(!$foundAttributes ||
+                    (($foundAttributes instanceof Collection) && ($foundAttributes->count() == 0))){
+                    continue;
+                }
+                unset($foundAttributes);
+
                 // Part 1: Build attribute map
                 // ----------------------------
                 // Dictionary used to match option value to option ID
