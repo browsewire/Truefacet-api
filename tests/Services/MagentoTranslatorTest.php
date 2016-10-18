@@ -1,15 +1,20 @@
 <?php
 
+use App\Models\CatalogCategoryEntity;
+use App\Models\EavAttribute;
+use App\Models\EavAttributeOption;
+use App\Models\EavAttributeOptionValue;
 use App\Models\ElasticSearch\Queries\BoolQuery;
 use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
 use App\Services\MagentoTranslator;
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
 use PHPFluent\ElasticQueryBuilder\Term;
 
 class MagentoTranslatorTest extends TestCase {
     // Handles rollback of any db changes
-    // use DatabaseMigrations;
+    use DatabaseMigrations;
 
     /** @var MagentoTranslator $translator */
     private $translator;
@@ -28,35 +33,6 @@ class MagentoTranslatorTest extends TestCase {
     }
 
     /**
-     * An request parameters array should be properly transformed
-     *
-     * TODO jordan needs proper testing DB set up
-     */
-    public function testBuildSearchArray(){
-        // Test URL param name, aka attribute_code
-//        $testInput = [
-//            'gender' => ['MENS', 'WOMENS']
-//        ];
-//        $testCode = 'gender';
-//        $testAttributeValuesMap = [
-//            'WOMENS' => 233,
-//            'MENS' => 234
-//        ];
-//
-//        $testAttribute = new EavAttribute();
-//
-//        /** @var MagentoTranslator $translatorMock */
-//        $translatorMock = Mockery::mock(MagentoTranslator::class);
-//        $this->app->instance(MagentoTranslator::class, $translatorMock);
-//
-//        $translatorMock = $this->getMock(MagentoTranslator::class, ['buildSearchArray'], [new Query()]);
-//
-//        $results = $translatorMock->buildSearchArray([ "gender" => ["Mens","Womens"] ]);
-//        print_r($results);
-    }
-
-    /**
-     *
      * @group elasticSearch
      * @group magentoTranslator
      */
@@ -70,27 +46,124 @@ class MagentoTranslatorTest extends TestCase {
     }
 
     /**
-     * TODO jordan needs proper db and redis setup for unit testing environment
+     * @group elasticSearch
+     * @group magentoTranslator
      */
     public function testGetStoreIds(){
+        $storeIds = $this->translator->getStoreIds(false);
+        $this->assertEquals([MagentoTranslator::MAGENTO_ADMIN_STORE_ID,MagentoTranslator::MAGENTO_MAIN_STORE_ID], $storeIds);
 
+        $storeIds = $this->translator->getStoreIds();
+        $this->assertEquals([(string)MagentoTranslator::MAGENTO_ADMIN_STORE_ID,(string)MagentoTranslator::MAGENTO_MAIN_STORE_ID], $storeIds);
     }
 
     /**
      * @group elasticSearch
      * @group magentoTranslator
      */
-    public function testBuildAttributeFilters()
-    {
+    public function testBuildAttributeFilters(){
+        $store = 1;
+        $attribA_Option1 = 'Horses';
+        $attribA_Option2 = 'Dogs';
+        $attribB_Option1 = 'Butter';
+
+
+        // Attributes
+        $attribA = new EavAttribute();
+        $attribA->attribute_code = 'attribA';
+        $attribA->save();
+        $attribB = new EavAttribute();
+        $attribB->attribute_code = 'attribB';
+        $attribB->save();
+
+        // First option and its value (attrib A)
+        $option1 = new EavAttributeOption();
+        $option1->attribute_id = $attribA->getKey();
+        $option1->save();
+        $option1_value = new EavAttributeOptionValue();
+        $option1_value->option_id = $option1->getKey();
+        $option1_value->store_id = $store;
+        $option1_value->value = $attribA_Option1;
+        $option1_value->save();
+
+        // Second option and its value (attrib A)
+        $option2 = new EavAttributeOption();
+        $option2->attribute_id = $attribA->getKey();
+        $option2->save();
+        $option2_value = new EavAttributeOptionValue();
+        $option2_value->option_id = $option2->getKey();
+        $option2_value->store_id = $store;
+        $option2_value->value = $attribA_Option2;
+        $option2_value->save();
+
+        // Third option and its value (attrib B)
+        $option3 = new EavAttributeOption();
+        $option3->attribute_id = $attribB->getKey();
+        $option3->save();
+        $option3_value = new EavAttributeOptionValue();
+        $option3_value->option_id = $option3->getKey();
+        $option3_value->store_id = $store;
+        $option3_value->value = $attribB_Option1;
+        $option3_value->save();
+
         $attributes = [
-            'attribA' => ['233'],
-            'attribB' => ['123', '456']
+            'attribA' => [$attribA_Option1, $attribA_Option2],
+            'attribB' => [$attribB_Option1]
         ];
+        $boolQuery = new BoolQuery();
 
-        // TODO jordan redo with proper test DB objects
-        //$query = $this->translator->buildAttributeFilters($attributes);
+        // DO IT!
+        $query = $this->translator->buildAttributeFilters($boolQuery, $attributes, [$store]);
+        // building out expected query
+        $attribAShoulds = sprintf('{"term":{"attribA":"%s"}},{"term":{"attribA":"%s"}}', $option1->getKey(), $option2->getKey());
+        $attribBShoulds = sprintf('{"term":{"attribB":"%s"}}', $option3->getKey());
+        $expected = '{"bool":{"_cache":true,"must":[{"bool":{"_cache":true,"should":['.$attribAShoulds.']}},{"bool":{"_cache":true,"should":['.$attribBShoulds.']}}]}}';
 
-        //$this->assertEquals('{"body":{"query":{"filtered":{"filter":{"bool":{"must":[{"term":{"attribA":["233"]}},{"term":{"attribB":["123","456"]}}]}}}}}}', (string) $query);
+        $this->assertEquals($expected, (string) $query);
+    }
+
+    /**
+     * Tests both the query string construction for categories, as well as the function for recursively retrieving all
+     * child categoryIds given the root
+     *
+     * @group elasticSearch
+     * @group magentoTranslator
+     */
+    public function testBuildCategoryFilters(){
+        // Create fake categories
+        $catA = new CatalogCategoryEntity();
+        $catA->save();
+        $catB = new CatalogCategoryEntity();
+        $catB->save();
+        // Level 1 children
+        $catA_child = new CatalogCategoryEntity();
+        $catA_child->parent_id = $catA->getKey();
+        $catA_child->save();
+        //
+        $catB_child = new CatalogCategoryEntity();
+        $catB_child->parent_id = $catB->getKey();
+        $catB_child->save();
+        // Level 2 children
+        $catA_child_child1 = new CatalogCategoryEntity();
+        $catA_child_child1->parent_id = $catA_child->getKey();
+        $catA_child_child1->save();
+        $catA_child_child2 = new CatalogCategoryEntity();
+        $catA_child_child2->parent_id = $catA_child->getKey();
+        $catA_child_child2->save();
+
+        // And the boolquery
+        $boolQuery = new BoolQuery();
+
+        $result = $this->translator->buildCategoryFilters($boolQuery, [$catA->getKey(), $catB->getKey()]);
+        $categoryShoulds = sprintf('{"term":{"categories":%s}},{"term":{"categories":%s}},{"term":{"categories":%s}},{"term":{"categories":%s}},{"term":{"categories":%s}},{"term":{"categories":%s}}',
+            $catA->getKey(),
+            $catA_child_child1->getKey(),
+            $catA_child_child2->getKey(),
+            $catA_child->getKey(),
+            $catB->getKey(),
+            $catB_child->getKey());
+        $expected = '{"bool":{"_cache":true,"must":[{"bool":{"_cache":true,"should":['.$categoryShoulds.']}}]}}';
+        $this->assertEquals($expected, (string) $result);
     }
 
     /**

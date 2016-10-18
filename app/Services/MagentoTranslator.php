@@ -269,11 +269,13 @@ class MagentoTranslator {
         $categoryTerms = [];
 
         foreach ($categoryIds as $id){
-            $categoryTerms[] = new Term("categories", $id);
+            $categoryTerms[] = new Term("categories", (int) $id);
 
             $childIdsArray = $this->getChildCategoryIds($id);
             foreach($childIdsArray as $childId){
-                $categoryTerms[] = new Term("categories", $childId);
+                // casting to an int prevents the value from being surrounded by double-quotes in
+                // the eventual stringified JSON
+                $categoryTerms[] = new Term("categories", (int) $childId);
             }
         }
 
