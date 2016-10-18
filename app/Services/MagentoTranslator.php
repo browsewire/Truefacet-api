@@ -20,16 +20,14 @@ use PHPFluent\ElasticQueryBuilder\Term;
  * @package App\Services
  */
 class MagentoTranslator {
-    const INDEX_ALIAS = 'elasticsearch_brew';
-
-    const MAGENTO_PRODUCT_STATUS_1          = "1";
+    const MAGENTO_PRODUCT_STATUS_1          = '1';
     const MAGENTO_RANGE_DELIMITER           = '-';
     const MAGENTO_ADMIN_STORE_ID            = 0;
     const MAGENTO_MAIN_STORE_ID             = 1;
-    const MAGENTO_VISIBILITY_NOT_VISIBLE    = "1";
-    const MAGENTO_VISIBILITY_IN_CATALOG     = "2";
-    const MAGENTO_VISIBILITY_IN_SEARCH      = "3";
-    const MAGENTO_VISIBILITY_BOTH           = "4";
+    const MAGENTO_VISIBILITY_NOT_VISIBLE    = '1';
+    const MAGENTO_VISIBILITY_IN_CATALOG     = '2';
+    const MAGENTO_VISIBILITY_IN_SEARCH      = '3';
+    const MAGENTO_VISIBILITY_BOTH           = '4';
 
     // Minimum score of search results. Only used when there is a 'match' query (aka, search parameter). type: float.
     const SEARCH_MIN_SCORE                = 1.0;
@@ -60,6 +58,8 @@ class MagentoTranslator {
 
     /** @var Query $builder */
     private $builder = null;
+    /** @var string Index name of ES queries */
+    private $indexAlias = null;
 
     public function __construct(Query $builder)
     {
@@ -102,17 +102,29 @@ class MagentoTranslator {
     }
 
     /**
-     * Get search index name from DB or Redis cache
+     * Get search index name from DB or Redis cache. Once retrieved, will set as property of this service class to
+     * minimize lookups
      *
      * @return null
      */
     public function getIndexAlias(){
-        $config = CoreConfigData::getByPath('catalog/search/elasticsearch_alias');
-        if($config){
-            return $config->value;
+        if($this->indexAlias){
+            return $this->indexAlias;
         }
         else{
-            throw new ModelNotFoundException(CoreConfigData::class, 'Cannot retrieve ElasticSearch alias');
+            $redisKey = Cacheable::getRedisKey('catalog/search/elasticsearch_alias', 'path', CoreConfigData::class);
+
+            $configObj = Cacheable::getFromCacheOrSet($redisKey, function(){
+                return CoreConfigData::getByPath('catalog/search/elasticsearch_alias');
+            });
+
+            if($configObj){
+                $this->indexAlias = $configObj->value;
+                return $this->indexAlias;
+            }
+            else{
+                throw new ModelNotFoundException(CoreConfigData::class, 'Cannot retrieve ElasticSearch alias');
+            }
         }
     }
 

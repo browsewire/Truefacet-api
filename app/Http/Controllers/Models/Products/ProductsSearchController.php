@@ -36,7 +36,7 @@ class ProductsSearchController extends ElasticSearchController {
         $storeIds = $magentoTranslator->getStoreIds();
 
         // Common search values for Products
-        $builder->setSearchIndex(MagentoTranslator::INDEX_ALIAS);
+        $builder->setSearchIndex($magentoTranslator->getIndexAlias());
         $builder->setType($this->getEntityType());
 
         // Filters

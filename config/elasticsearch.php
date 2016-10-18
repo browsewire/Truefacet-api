@@ -34,7 +34,7 @@ return [
              */
 
             'hosts' => [
-                'localhost:9200',
+                env('ES_HOST'),
             ],
 
             /**
@@ -73,7 +73,7 @@ return [
              * @see https://www.elastic.co/guide/en/elasticsearch/client/php-api/2.0/_configuration.html#enabling_logger
              */
 
-            'logging' => false,
+            'logging' => env('ES_LOGGING'),
 
             // If you have an existing instance of Monolog you can use it here.
             //'logObject' => \Log::getMonolog(),
@@ -107,7 +107,7 @@ return [
              * @see https://www.elastic.co/guide/en/elasticsearch/client/php-api/2.0/_configuration.html
              */
 
-            'sniffOnStart' => false,
+            'sniffOnStart' => env('ES_SNIFF_ON_START'),
 
             /**
              * HTTP Handler
