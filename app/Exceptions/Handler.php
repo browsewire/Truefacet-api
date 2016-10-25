@@ -1,6 +1,7 @@
 <?php namespace App\Exceptions;
 
 use App;
+use Config;
 use Exception;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Http\JsonResponse;
@@ -57,7 +58,7 @@ class Handler extends ExceptionHandler {
             }
         }
 
-        if((App::environment() === 'local' && getenv('APP_DEBUG')) &&
+        if((App::environment() === 'local' && Config::get('app.debug')) &&
             (!$request->ajax() && !$request->wantsJson())){
             return parent::render($request, $e);
         }
