@@ -20,6 +20,9 @@ class BoolQueryTest extends TestCase {
      */
     public function testConstruction(){
         $query = new BoolQuery();
+        $this->assertEquals('{"bool":{}}', (string) $query);
+
+        $query = new BoolQuery(true);
         $this->assertEquals('{"bool":{"_cache":true}}', (string) $query);
 
         $query = new BoolQuery(false);
@@ -34,7 +37,7 @@ class BoolQueryTest extends TestCase {
     public function testAddSingleClause(){
         $query = new BoolQuery();
         $query->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('mouse','wizard'), false);
-        $this->assertEquals('{"bool":{"_cache":true,"must":[{"term":{"mouse":"wizard"}}]}}', (string) $query);
+        $this->assertEquals('{"bool":{"must":[{"term":{"mouse":"wizard"}}]}}', (string) $query);
     }
 
     /**
@@ -54,15 +57,15 @@ class BoolQueryTest extends TestCase {
 
         $query = new BoolQuery();
         $query->addMultipleClauses(BoolQuery::BOOLTYPE_MUST, $myQueries, false);
-        $this->assertEquals('{"bool":{"_cache":true,"must":'.json_encode($myQueries).'}}', (string) $query);
+        $this->assertEquals('{"bool":{"must":'.json_encode($myQueries).'}}', (string) $query);
 
         $query = new BoolQuery();
         $query->addMultipleClauses(BoolQuery::BOOLTYPE_MUST_NOT, $myQueries, false);
-        $this->assertEquals('{"bool":{"_cache":true,"must_not":'.json_encode($myQueries).'}}', (string) $query);
+        $this->assertEquals('{"bool":{"must_not":'.json_encode($myQueries).'}}', (string) $query);
 
         $query = new BoolQuery();
         $query->addMultipleClauses(BoolQuery::BOOLTYPE_SHOULD, $myQueries, false);
-        $this->assertEquals('{"bool":{"_cache":true,"should":'.json_encode($myQueries).'}}', (string) $query);
+        $this->assertEquals('{"bool":{"should":'.json_encode($myQueries).'}}', (string) $query);
 
         $query = new BoolQuery();
         $query->addMultipleClauses('BamBam', $myQueries, false);

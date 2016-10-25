@@ -25,11 +25,12 @@ abstract class ElasticSearchController extends Controller
     const PAGING_DEFAULT_FROM = 0;
 
     /**
-     * Valid input values to set order of search results
+     * Valid input values to set order of search results. Defaults to position
      */
     const ORDER_BY_NEW_ARRIVAL = 'newarrival';
     const ORDER_BY_PRICE_ASC = 'pricelowtohigh';
     const ORDER_BY_PRICE_DESC = 'pricehightolow';
+    const ORDER_BY_POSITION = 'position';
 
     /**
      * Request parameter names
@@ -49,11 +50,14 @@ abstract class ElasticSearchController extends Controller
     // Number of search results per page
     const PARAM_NAME_SIZE = 'count';
 
+    const EXPIRATION_TIME_RESULTS = 3600;
+
     protected $entityType;
 
     protected $attributes = null;
     protected $callback = null;
     protected $categoryIds = null;
+    protected $orderBy = null;
     protected $pagingFrom = null;
     protected $pagingSize = null;
     protected $searchValue = null;
@@ -85,6 +89,7 @@ abstract class ElasticSearchController extends Controller
         $pageNumber = $request->has(self::PARAM_NAME_PAGE_NUMBER) ? $request->input(self::PARAM_NAME_PAGE_NUMBER) : 1;
         $this->pagingFrom = $this->pagingSize * ($pageNumber - 1);
 
+        $this->orderBy = $request->has(self::PARAM_NAME_ORDER) ? $request->input(self::PARAM_NAME_ORDER) : self::ORDER_BY_POSITION;
         $this->searchValue = $request->input(self::PARAM_NAME_TEXT_SEARCH);
 
         $this->callback = $request->input(self::PARAM_NAME_JSONP_CALLBACK);
@@ -106,48 +111,5 @@ abstract class ElasticSearchController extends Controller
      */
     public function getEntityType(){
         return $this->entityType;
-    }
-
-    /**
-     * Builds sorting array. The return value can be set directly into a Query block. For example:
-     *      $query = new Query();
-     *      $query->body()->$sort($returnValue);
-     *
-     * @param Request $request
-     * @return array
-     */
-    public function getSearchSortOrder(Request $request){
-        $sortArray = [];
-
-        $orderBy = $request->has(self::PARAM_NAME_ORDER) ? $request->input(self::PARAM_NAME_ORDER) : null;
-        if(!is_null($orderBy)){
-            switch ($orderBy){
-                case self::ORDER_BY_PRICE_DESC:
-                    $sortArray['price'] = [
-                        "order" => "desc",
-                        "missing" => "_last",
-                        "ignore_unmapped" => true
-                    ];
-                    break;
-                case self::ORDER_BY_PRICE_ASC:
-                    $sortArray['price'] = [
-                        "order" => "asc",
-                        "missing" => "_last",
-                        "ignore_unmapped" => true
-                    ];
-                    break;
-                // Intentional fall-through, as the default is always to order new arrivals by desc order
-                case self::ORDER_BY_NEW_ARRIVAL:
-                default:
-                    // 'id' is the integer form of 'entity_id'
-                    $sortArray['id'] = [
-                        "order" => "desc",
-                        "missing" => "_last",
-                        "ignore_unmapped" => true
-                    ];
-            }
-        }
-
-        return array_add($sortArray, "_score", "desc");
     }
 }
