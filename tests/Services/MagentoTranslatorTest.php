@@ -123,16 +123,17 @@ class MagentoTranslatorTest extends TestCase {
 
         $this->assertEquals($expected, (string) $query);
 
-        // Test range
+        // Test a range input type and whether 'price' input is handled properly
         $upperPrice = 3000;
         $lowerPrice = 5000;
+        // Input is 'price', output will be 'special_price'
         $attributes = [
             'price' => [$lowerPrice.'-'.$upperPrice]
         ];
         $boolQuery = new BoolQuery(true);
         $query = $this->translator->buildAttributeFilters($boolQuery, $attributes, [$store]);
 
-        $expected = sprintf('{"bool":{"_cache":true,"must":[{"range":{"price":{"gte":"%s","lte":"%s"}}}]}}', $lowerPrice, $upperPrice);
+        $expected = sprintf('{"bool":{"_cache":true,"must":[{"range":{"special_price":{"gte":"%s","lte":"%s"}}}]}}', $lowerPrice, $upperPrice);
         $this->assertEquals($expected, (string) $query);
     }
 
@@ -221,7 +222,7 @@ class MagentoTranslatorTest extends TestCase {
         // ElasticSearchController::ORDER_BY_PRICE_DESC
         $resultArray = $translator->buildSearchSortOrder(ElasticSearchController::ORDER_BY_PRICE_DESC);
         $expected = [
-            'price' => [
+            'special_price' => [
                 "order" => "desc",
                 "missing" => "_last",
                 "ignore_unmapped" => true
@@ -233,7 +234,7 @@ class MagentoTranslatorTest extends TestCase {
         // ElasticSearchController::ORDER_BY_PRICE_ASC
         $resultArray = $translator->buildSearchSortOrder(ElasticSearchController::ORDER_BY_PRICE_ASC);
         $expected = [
-            'price' => [
+            'special_price' => [
                 "order" => "asc",
                 "missing" => "_last",
                 "ignore_unmapped" => true

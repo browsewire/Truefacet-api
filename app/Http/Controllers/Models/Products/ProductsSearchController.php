@@ -6,6 +6,7 @@ use App\Models\ElasticSearch\Queries\BoolQuery;
 use App\Models\ElasticSearch\Query;
 use App\Models\Traits\Cacheable;
 use App\Services\MagentoTranslator;
+use Config;
 use Elasticsearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -78,7 +79,7 @@ class ProductsSearchController extends ElasticSearchController {
         $responseData = [
             'data' => $results
         ];
-        if(filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOLEAN)){
+        if(Config::get('app.debug')){
             // In debug mode, print out the query string
             // If value of query is empty string, it means the result was cached. Need to clear cache
             $responseData['query'] = (string) $builder;

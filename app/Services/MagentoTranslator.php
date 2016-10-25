@@ -238,6 +238,9 @@ class MagentoTranslator {
             // When the attribCode is 'price', there is no value map. Instead, it's an ES range
             //      e.g. {range: {gte: x, lte: y}}
             if($attribCode === self::$attribValueIsRange){
+                // When attribute code is 'price', what we actually want to search by is 'special_price', which is the
+                // discounted/special/promo price of an item. Hardcoded here for now as it's the only case
+                $attribCode = 'special_price';
                 $prices = explode(self::MAGENTO_RANGE_DELIMITER, $attribOptionValues[0]);
                 $gte = $prices[0];
                 $lte = isset($prices[1]) ? $prices[1] : null;
@@ -412,14 +415,14 @@ class MagentoTranslator {
          if(!is_null($orderBy)){
             switch ($orderBy){
                 case ElasticSearchController::ORDER_BY_PRICE_DESC:
-                    $sortArray['price'] = [
+                    $sortArray['special_price'] = [
                         "order" => "desc",
                         "missing" => "_last",
                         "ignore_unmapped" => true
                     ];
                     break;
                 case ElasticSearchController::ORDER_BY_PRICE_ASC:
-                    $sortArray['price'] = [
+                    $sortArray['special_price'] = [
                         "order" => "asc",
                         "missing" => "_last",
                         "ignore_unmapped" => true
