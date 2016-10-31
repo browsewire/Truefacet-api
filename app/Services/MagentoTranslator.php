@@ -557,7 +557,8 @@ class MagentoTranslator {
      * @return array Child category IDs. Empty array if none found
      */
     private function getChildCategoryIds($categoryId, $childIds=[]){
-        $redisKey = Cacheable::getRedisKey($categoryId, 'childCategoryIds', CatalogCategoryEntity::$redisPrimaryKey);
+        $variableKey = $categoryId.','.implode(',', $childIds);
+        $redisKey = Cacheable::getRedisKey($variableKey, 'childCategoryIds', CatalogCategoryEntity::$redisPrimaryKey);
 
         // Can't use $this in closures, sadly
         $self = $this;
