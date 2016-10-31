@@ -27,8 +27,7 @@ class ProductsSearchController extends ElasticSearchController {
     public function search(Request $request){
         $inputHash = serialize($request->input());
 
-        $builder = null;
-        $results = self::getFromCacheOrSet($inputHash, function() use ($request, &$builder){
+        $responseData = self::getFromCacheOrSet($inputHash, function() use ($request){
             $categoryIds = $this->categoryIds;
             $attributes = $this->attributes;
             $searchValue = $this->searchValue;
@@ -72,18 +71,21 @@ class ProductsSearchController extends ElasticSearchController {
             $builder->body()->size($this->pagingSize);
 
             $esClient = Elasticsearch::connection(Elasticsearch::getDefaultConnection());
-            return $esClient->search($builder);
-        }, self::EXPIRATION_TIME_RESULTS);
+            $results =  $esClient->search($builder);
 
-        // In debug mode, the query string is outputted in the response
-        $responseData = [
-            'data' => $results
-        ];
-        if(Config::get('app.debug')){
-            // In debug mode, print out the query string
-            // If value of query is empty string, it means the result was cached. Need to clear cache
-            $responseData['query'] = (string) $builder;
-        }
+            // In debug mode, the query string is outputted in the response
+            $responseData = [
+                'data' => $results
+            ];
+            if(Config::get('app.debug')){
+                // In debug mode, print out the query string
+                // If value of query is empty string, it means the result was cached. Need to clear cache
+                $responseData['query'] = (string) $builder;
+            }
+
+            return $responseData;
+
+        }, self::EXPIRATION_TIME_RESULTS);
 
         if($callback = $this->callback){
             return (new JsonResponse($responseData))->setCallback($callback);
