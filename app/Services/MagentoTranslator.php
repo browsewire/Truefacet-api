@@ -7,6 +7,7 @@ use App\Models\CoreConfigData;
 use App\Models\EavAttribute;
 use App\Models\ElasticSearch\Filters\FilteredClause;
 use App\Models\ElasticSearch\Queries\BoolQuery;
+use App\Models\ElasticSearch\Queries\MatchQuery;
 use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
 use App\Models\Traits\Cacheable;
@@ -33,7 +34,7 @@ class MagentoTranslator {
     const MAGENTO_VISIBILITY_BOTH           = '4';
 
     // Minimum score of search results. Only used when there is a 'match' query (aka, search parameter). type: float.
-    const SEARCH_MIN_SCORE                = 1.0;
+    const SEARCH_MIN_SCORE                = 0.80;
 
     /**
      * @var array $attribValueIsRange Special case, where the value of the input parameter is actually a value range,
@@ -41,14 +42,16 @@ class MagentoTranslator {
      **/
     public static $attribValueIsRange = 'price';
     /**
-     * @var array Will only search the following fields when doing a full-text search (ie, 'match' query)
+     * @var array   Will only search the following fields when doing a full-text search (ie, 'match' query). To boost a
+     *              specific field, add a caret with boost multiplier. For example, "name_en^2" will give "name_en"
+     *              twice the importance
      */
     public static $whiteListedSearchFields = [
         'sku',
-        'name_en',
+        'name_en^4', // Note the caret, boosting its importance
         'serial_en',
         'model_en',
-        'description_en',
+        'description_en^2',
         'options_condition_en',
         'options_manufacturer_en',
         'options_box_and_paper_en',
@@ -387,13 +390,18 @@ class MagentoTranslator {
      * whitelisted fields
      *
      * @param string $searchValue The value to search for
+     * @param string $operator Whether the multimatch terms should be AND or OR
      *
      * @return MultiMatchQuery
      *
      * @see MagentoTranslator::$whiteListedSearchFields
+     * @see MatchQuery::setOperator
      */
-    public function buildMultiMatchQuery($searchValue){
-        return (new MultiMatchQuery(self::$whiteListedSearchFields, $searchValue));
+    public function buildMultiMatchQuery($searchValue, $operator = MatchQuery::OPERATOR_AND){
+        $multiMatch = new MultiMatchQuery(self::$whiteListedSearchFields, $searchValue);
+        $multiMatch->setOperator($operator);
+
+        return $multiMatch;
     }
 
     /**
