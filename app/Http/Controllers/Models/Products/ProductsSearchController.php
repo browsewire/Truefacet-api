@@ -41,7 +41,9 @@ class ProductsSearchController extends ElasticSearchController {
             // Store IDs
             $storeIds = $magentoTranslator->getStoreIds();
 
-            // Note: to use all indices when searching, the index and the type are not set explicitly here
+            // Common search values for Products
+            $builder->setSearchIndex($magentoTranslator->getIndexAlias());
+            $builder->setType($this->getEntityType());
 
             // Filters
             $boolQuery = new BoolQuery(true);
