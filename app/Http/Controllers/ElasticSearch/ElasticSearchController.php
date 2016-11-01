@@ -73,7 +73,7 @@ abstract class ElasticSearchController extends Controller
             self::PARAM_NAME_CATEGORY_ID => 'arrayOfIntsOrInt|required_without:'.self::PARAM_NAME_TEXT_SEARCH,
             self::PARAM_NAME_PAGE_NUMBER => 'integer|min:1',
             self::PARAM_NAME_JSONP_CALLBACK => 'string',
-            self::PARAM_NAME_ORDER => 'in:'.self::ORDER_BY_NEW_ARRIVAL.','.self::ORDER_BY_PRICE_ASC.','.self::ORDER_BY_PRICE_DESC,
+            self::PARAM_NAME_ORDER => 'in:'.self::ORDER_BY_NEW_ARRIVAL.','.self::ORDER_BY_PRICE_ASC.','.self::ORDER_BY_PRICE_DESC.','.self::ORDER_BY_POSITION,
             self::PARAM_NAME_SIZE => 'integer',
             self::PARAM_NAME_TEXT_SEARCH => 'string|min:2|required_without:'.self::PARAM_NAME_CATEGORY_ID,
         ]);
