@@ -48,7 +48,7 @@ class MagentoTranslator {
      */
     public static $whiteListedSearchFields = [
         'sku',
-        'name_en^4', // Note the caret, boosting its importance
+        'name_en^5', // Note the caret, boosting its importance
         'serial_en',
         'model_en',
         'description_en^2',
@@ -412,12 +412,13 @@ class MagentoTranslator {
      * @param string $orderBy   "Order by" value. See ElasticSearchController::ORDER_BY*. The value is set during
      *                          controller construction (ie, right as request comes in). If no value is present,
      *                          a default value is set (ElasticSearchController::DEFAULT_ORDER)
+     * @param bool $scoreFirst  When true, will set to sort by ES score first, before everything else
      *
      * @return array
      *
      * @see ElasticSearchController::__construct
      */
-    public function buildSearchSortOrder($orderBy){
+    public function buildSearchSortOrder($orderBy, $scoreFirst = false){
         $sortArray = [];
 
          if(!is_null($orderBy)){
@@ -465,7 +466,16 @@ class MagentoTranslator {
             }
         }
 
-        return array_add($sortArray, "_score", "desc");
+        if($scoreFirst){
+            $reversed = array_reverse($sortArray);
+            $reversed['_score'] = 'desc';
+            $sortArray = array_reverse($reversed);
+
+            return $sortArray;
+        }
+        else{
+            return array_add($sortArray, "_score", "desc");
+        }
     }
 
     /**
