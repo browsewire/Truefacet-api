@@ -62,6 +62,8 @@ abstract class ElasticSearchController extends Controller
     protected $pagingSize = null;
     protected $searchValue = null;
 
+    protected $hasOrderParam = false;
+
     public function __construct()
     {
         /** @var Request $request */
@@ -89,8 +91,9 @@ abstract class ElasticSearchController extends Controller
         $pageNumber = $request->has(self::PARAM_NAME_PAGE_NUMBER) ? $request->input(self::PARAM_NAME_PAGE_NUMBER) : 1;
         $this->pagingFrom = $this->pagingSize * ($pageNumber - 1);
 
-        $this->orderBy = $request->has(self::PARAM_NAME_ORDER) ? $request->input(self::PARAM_NAME_ORDER) : self::ORDER_BY_POSITION;
         $this->searchValue = $request->input(self::PARAM_NAME_TEXT_SEARCH);
+        $this->orderBy = $request->has(self::PARAM_NAME_ORDER) ? $request->input(self::PARAM_NAME_ORDER) : self::ORDER_BY_POSITION;
+        $this->hasOrderParam = $request->has(self::PARAM_NAME_ORDER);
 
         $this->callback = $request->input(self::PARAM_NAME_JSONP_CALLBACK);
 
