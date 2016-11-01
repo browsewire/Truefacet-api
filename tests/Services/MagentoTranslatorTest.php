@@ -280,6 +280,18 @@ class MagentoTranslatorTest extends TestCase {
             '_score' => 'desc'
         ];
         $this->assertEquals($expected, $resultArray);
+
+        // Score first
+        $resultArray = $translator->buildSearchSortOrder(ElasticSearchController::ORDER_BY_PRICE_DESC, true);
+        $expected = [
+            '_score' => 'desc',
+            'special_price' => [
+                "order" => "desc",
+                "missing" => "_last",
+                "ignore_unmapped" => true
+            ]
+        ];
+        $this->assertEquals($expected, $resultArray);
     }
 
     /**

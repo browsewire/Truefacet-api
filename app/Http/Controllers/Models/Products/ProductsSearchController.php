@@ -66,7 +66,7 @@ class ProductsSearchController extends ElasticSearchController {
             // Product-specific values
             $builder->body()->fields(["_source"]);
             $builder->body()->track_scores(true);
-            $builder->body()->sort( $magentoTranslator->buildSearchSortOrder($this->orderBy) );
+            $builder->body()->sort( $magentoTranslator->buildSearchSortOrder($this->orderBy, !is_null($this->searchValue)) );
             $builder->body()->from($this->pagingFrom);
             $builder->body()->size($this->pagingSize);
 
