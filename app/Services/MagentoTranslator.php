@@ -47,19 +47,23 @@ class MagentoTranslator {
      *              twice the importance
      */
     public static $whiteListedSearchFields = [
-        'sku',
+        'category_name_en',
+        'description_en^2', // boost
+        'model_en',
         'name_en^5', // Note the caret, boosting its importance
         'serial_en',
-        'model_en',
-        'description_en^2',
+        'sizeandfit_en',
+        'sku',
+        'options_box_and_paper_en',
         'options_condition_en',
         'options_manufacturer_en',
-        'options_box_and_paper_en',
-        'category_name_en',
-        'options_watch_material_type_en',
+        'options_metal_type_en',
+        'options_movement_en',
         'options_jewellery_type_en',
         'options_jewelry_material_type_en',
-        'options_metal_type_en',
+        'options_watch_brand_en^5', // boost
+        'options_watch_material_type_en',
+        'options_watch_type_en',
     ];
 
     /** @var Query $builder */
