@@ -52,7 +52,7 @@ class MagentoTranslator {
         'model_en',
         'name_en^5', // Note the caret, boosting its importance
         'serial_en',
-        'sizeandfit_en',
+        'sizeandfit_en^3',
         'sku',
         'options_box_and_paper_en',
         'options_condition_en',
