@@ -34,7 +34,7 @@ class MagentoTranslator {
     const MAGENTO_VISIBILITY_BOTH           = '4';
 
     // Minimum score of search results. Only used when there is a 'match' query (aka, search parameter). type: float.
-    const SEARCH_MIN_SCORE                = 0.80;
+    const SEARCH_MIN_SCORE                = 0.20;
 
     /**
      * @var array $attribValueIsRange Special case, where the value of the input parameter is actually a value range,
