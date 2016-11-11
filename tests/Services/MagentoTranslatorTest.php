@@ -204,12 +204,12 @@ class MagentoTranslatorTest extends TestCase {
      * @group elasticSearch
      * @group magentoTranslator
      */
-    public function testBuildMatchQuery(){
+    public function testBuildMultiMatchQuery(){
         $testSearchValue = 'where is the Batman';
 
         $translator = clone $this->translator;
         $query = $translator->buildMultiMatchQuery($testSearchValue);
-        $this->assertEquals('{"multi_match":{"fields":'.json_encode(MagentoTranslator::$whiteListedSearchFields).',"query":"'.$testSearchValue.'","operator":"and"}}', (string) $query);
+        $this->assertEquals('{"multi_match":{"fields":'.json_encode(MagentoTranslator::$whiteListedSearchFields).',"query":"'.$testSearchValue.'","type":"cross_fields","minimum_should_match":"'.MagentoTranslator::MAGENTO_FULLTEXT_MINSHOULDMATCH.'"}}', (string) $query);
     }
 
     /**
