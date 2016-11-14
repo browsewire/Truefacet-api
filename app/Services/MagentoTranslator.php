@@ -32,6 +32,7 @@ class MagentoTranslator {
     const MAGENTO_VISIBILITY_IN_CATALOG     = '2';
     const MAGENTO_VISIBILITY_IN_SEARCH      = '3';
     const MAGENTO_VISIBILITY_BOTH           = '4';
+    const MAGENTO_FULLTEXT_MINSHOULDMATCH   = '2<100% 100<50%';
 
     // Minimum score of search results. Only used when there is a 'match' query (aka, search parameter). type: float.
     const SEARCH_MIN_SCORE                = 0.20;
@@ -49,21 +50,32 @@ class MagentoTranslator {
     public static $whiteListedSearchFields = [
         'category_name_en',
         'description_en^2', // boost
+        "insured_en",
+        "meta_keyword_en",
         'model_en',
         'name_en^5', // Note the caret, boosting its importance
         'serial_en',
         'sizeandfit_en^3',
         'sku',
         'options_box_and_paper_en',
+        "options_bracelet_strap_en",
+        "options_case_en",
+        "options_case_back_en",
         'options_condition_en',
+        "options_dial_en",
+        "options_gender_en",
         'options_manufacturer_en',
         'options_metal_type_en',
         'options_movement_en',
         'options_jewellery_type_en',
         'options_jewelry_material_type_en',
+        "options_stone_type_en",
+        "options_style_en",
+        "options_warranty_en",
         'options_watch_brand_en^5', // boost
         'options_watch_material_type_en',
         'options_watch_type_en',
+        "options_water_resistance_en",
     ];
 
     /** @var Query $builder */
@@ -391,19 +403,20 @@ class MagentoTranslator {
 
     /**
      * Builds 'multi_match' query from a Magento search box (in the UI). Per Magento logic, this searches only the
-     * whitelisted fields
+     * whitelisted fields. Defaults to type "cross_fields", and a "minimum_should_match" value of
+     * self::MAGENTO_FULLTEXT_MINSHOULDMATCH
      *
      * @param string $searchValue The value to search for
-     * @param string $operator Whether the multimatch terms should be AND or OR
      *
      * @return MultiMatchQuery
      *
      * @see MagentoTranslator::$whiteListedSearchFields
      * @see MatchQuery::setOperator
      */
-    public function buildMultiMatchQuery($searchValue, $operator = MatchQuery::OPERATOR_AND){
+    public function buildMultiMatchQuery($searchValue){
         $multiMatch = new MultiMatchQuery(self::$whiteListedSearchFields, $searchValue);
-        $multiMatch->setOperator($operator);
+        $multiMatch->setType(MultiMatchQuery::TYPE_CROSS_FIELDS);
+        $multiMatch->setMinimumShouldMatch(self::MAGENTO_FULLTEXT_MINSHOULDMATCH);
 
         return $multiMatch;
     }
@@ -488,9 +501,12 @@ class MagentoTranslator {
      *
      * @param BoolQuery $boolQuery
      * @param MultiMatchQuery $multiMatchQuery  Default: null
-     * @param float $minScore                   Minimum score of search results. Only set when $multiMatchQuery is set
+     * @param float $minScore                   Minimum score of search results. Only set when $multiMatchQuery is set.
+     *                                          When null, no min_score will be used. Default: self::SEARCH_MIN_SCORE
      *
      * @return Query Modified query
+     *
+     * @see MagentoTranslator::SEARCH_MIN_SCORE
      */
     public function setCustomSearchVals(BoolQuery $boolQuery, MultiMatchQuery $multiMatchQuery = null, $minScore = self::SEARCH_MIN_SCORE){
         // $filteredClause will eventually be tacked onto:
@@ -505,7 +521,9 @@ class MagentoTranslator {
         // If there is a search query (see ElasticSearchController::PARAM_NAME_TEXT_SEARCH)
         if($multiMatchQuery){
             array_push($mustClauseContents, $multiMatchQuery);
-            $this->builder->body()->setMinScore($minScore);
+            if($minScore){
+                $this->builder->body()->setMinScore($minScore);
+            }
         }
 
         $mainCriteria = new BoolQuery(null);

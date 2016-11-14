@@ -111,6 +111,29 @@ class MultiMatchQueryTest extends TestCase {
         $query = new MultiMatchQuery($fieldNames, 'XxXLeapsHighAndBoundsXxX');
         $query->setOperator(MultiMatchQuery::OPERATOR_OR)->setType(MultiMatchQuery::TYPE_CROSS_FIELDS);
         $this->assertEquals('{"multi_match":{"fields":'.json_encode($fieldNames).',"query":"XxXLeapsHighAndBoundsXxX","operator":"'.MultiMatchQuery::OPERATOR_OR.'","type":"'.MultiMatchQuery::TYPE_CROSS_FIELDS.'"}}', (string) $query);
+    }
 
+    /**
+     * Test minimum_should_match
+     *
+     * @group elasticSearch
+     * @group query
+     * @group multiMatchQuery2
+     */
+    public function testMinimumShouldMatch(){
+        $fieldNames = [
+            'BestHorse',
+            'SecondBestHorse',
+            'ThirdBestHorse',
+            'FourthBestHorse',
+        ];
+
+        $minShouldMatchVal = '2<80% 5<50%';
+        $query = new MultiMatchQuery($fieldNames, 'XxXLeapsHighAndBoundsXxX');
+        $query->setMinimumShouldMatch($minShouldMatchVal);
+        $this->assertEquals('{"multi_match":{"fields":'.json_encode($fieldNames).',"query":"XxXLeapsHighAndBoundsXxX","minimum_should_match":"'.$minShouldMatchVal.'"}}', (string) $query);
+
+        $getValue = $query->getMinimumShouldMatch();
+        $this->assertEquals($minShouldMatchVal, $getValue);
     }
 }

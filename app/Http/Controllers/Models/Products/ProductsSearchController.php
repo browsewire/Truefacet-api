@@ -3,6 +3,7 @@
 use App;
 use App\Http\Controllers\ElasticSearch\ElasticSearchController;
 use App\Models\ElasticSearch\Queries\BoolQuery;
+use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
 use App\Models\Traits\Cacheable;
 use App\Services\MagentoTranslator;
@@ -61,9 +62,12 @@ class ProductsSearchController extends ElasticSearchController {
                 $searchValue = $magentoTranslator->buildMultiMatchQuery($searchValue);
             }
 
-            $builder = $magentoTranslator->setCustomSearchVals($boolQuery, $searchValue);
+            // Will never use a min_score
+            $builder = $magentoTranslator->setCustomSearchVals($boolQuery, $searchValue, null);
 
             // Product-specific values
+            //
+            // Determines which fields will show up in the search results. "_source" will basically show everything
             $builder->body()->fields(["_source"]);
             $builder->body()->track_scores(true);
             $builder->body()->sort(

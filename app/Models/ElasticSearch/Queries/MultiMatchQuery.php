@@ -85,6 +85,27 @@ class MultiMatchQuery extends MatchQuery
     }
 
     /**
+     * Sets minimum_should_match. Note that the string is not validated
+     *
+     * @param string $value
+     * @return $this
+     */
+    public function setMinimumShouldMatch(string $value){
+        $this->getRoot()->minimum_should_match = $value;
+
+        return $this;
+    }
+
+    /**
+     * Get minimum_should_match value
+     *
+     * @return string
+     */
+    public function getMinimumShouldMatch(){
+        return $this->getRoot()->minimum_should_match;
+    }
+
+    /**
      * @inheritdoc
      */
     public static function isValidType($type){
