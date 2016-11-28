@@ -39,9 +39,14 @@ class MagentoTranslator {
 
     /**
      * @var array $attribValueIsRange Special case, where the value of the input parameter is actually a value range,
-     * rather than being an option ID or an option value
+     * rather than being an option ID or an option value. Note that the values here are NOT transformed attribute
+     * codes. For example, 'price' transforms to 'special_price', but only 'price' is in this array.
      **/
-    public static $attribValueIsRange = 'price';
+    public static $attribValueIsRange = [
+        'case_diameter',
+        'price',
+    ];
+
     /**
      * @var array   Will only search the following fields when doing a full-text search (ie, 'match' query). To boost a
      *              specific field, add a caret with boost multiplier. For example, "name_en^2" will give "name_en"
@@ -188,6 +193,17 @@ class MagentoTranslator {
     }
 
     /**
+     * Whether an attribute code is expected to be a numerical value range or not
+     *
+     * @param $code
+     *
+     * @return bool
+     */
+    public function getIsAttribRange($code){
+        return in_array($code, self::$attribValueIsRange, true);
+    }
+
+    /**
      * Array of store ids to make queries on. These are used to filter:
      *  1. Filter search results
      *  2. Filter attribute option values, when creating code=>id maps
@@ -244,9 +260,12 @@ class MagentoTranslator {
     public function buildAttributeFilters(BoolQuery &$boolQuery, array $attributes, array $storeIds, $boolType = BoolQuery::BOOLTYPE_MUST){
 
         foreach ($attributes as $attribCode => $attribOptionValues) {
+            // If value of attrib should be converted to a `range` query
+            $attribValueIsRange = $this->getIsAttribRange($attribCode);
             // The code, which is the key of the URL param, like 'gender' or 'brand'
-            $attribCode = (string) $attribCode;
+            $attribCode = $this->transformAttributeCode($attribCode);
             $attribFilter = null;
+
 
             // Normalize attrib values to be arrays. This helps support input params where value is a string, as opposed
             // to an array. Note that these are always raw values, so it's always array or string
@@ -254,15 +273,12 @@ class MagentoTranslator {
                 $attribOptionValues = [$attribOptionValues];
             }
 
-            // When the attribCode is 'price', there is no value map. Instead, it's an ES range
+            // When the attribCode is a range, there is no value map. Instead, it's an ES range
             //      e.g. {range: {gte: x, lte: y}}
-            if($attribCode === self::$attribValueIsRange){
-                // When attribute code is 'price', what we actually want to search by is 'special_price', which is the
-                // discounted/special/promo price of an item. Hardcoded here for now as it's the only case
-                $attribCode = 'special_price';
-                $prices = explode(self::MAGENTO_RANGE_DELIMITER, $attribOptionValues[0]);
-                $gte = $prices[0];
-                $lte = isset($prices[1]) ? $prices[1] : null;
+            if($attribValueIsRange){
+                $rangeValues = explode(self::MAGENTO_RANGE_DELIMITER, $attribOptionValues[0]);
+                $gte = $rangeValues[0];
+                $lte = isset($rangeValues[1]) ? $rangeValues[1] : null;
 
                 // Returns a NEW query, that looks like: {"range":{"price":{"gte":7000,"lte":9000}}}
                 $range = Query::createRange($attribCode, $gte, null, $lte);
@@ -619,5 +635,25 @@ class MagentoTranslator {
         });
 
         return $childIds;
+    }
+
+    /**
+     * Sometimes, the attribute code from Magento is meant to be searched on a different field. For example, when given
+     * a code of 'price', we actually want to search on the (ElasticSearch) field named 'special_price'.
+     *
+     * @param $code
+     * @return string
+     */
+    private function transformAttributeCode($code){
+        $transformedCode = (string) $code;
+        switch ($code){
+            case 'price':
+                $transformedCode = 'special_price';
+                break;
+            default:
+                break;
+        }
+
+        return $transformedCode;
     }
 }
