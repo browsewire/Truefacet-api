@@ -34,6 +34,9 @@ class MagentoTranslator {
     const MAGENTO_VISIBILITY_BOTH           = '4';
     const MAGENTO_FULLTEXT_MINSHOULDMATCH   = '2<100% 100<50%';
 
+    const DOCTYPE_CATEGORY = 'category';
+    const DOCTYPE_PRODUCT = 'product';
+
     // Minimum score of search results. Only used when there is a 'match' query (aka, search parameter). type: float.
     const SEARCH_MIN_SCORE                = 0.20;
 
@@ -76,6 +79,9 @@ class MagentoTranslator {
         'options_watch_material_type_en',
         'options_watch_type_en',
         "options_water_resistance_en",
+    ];
+    public static $whiteListedAutocompleteFields = [
+        'name_en',
     ];
 
     /** @var Query $builder */
@@ -389,10 +395,10 @@ class MagentoTranslator {
      *
      * @return BoolQuery
      */
-    public function buildCommonFilters(BoolQuery &$boolQuery,
-                                     array $storeIds,
-                                     array $visibility = [self::MAGENTO_VISIBILITY_IN_CATALOG, self::MAGENTO_VISIBILITY_BOTH],
-                                     array $status = [self::MAGENTO_PRODUCT_STATUS_1]){
+    public function buildCommonProductFilters(BoolQuery &$boolQuery,
+                                              array $storeIds,
+                                              array $visibility = [self::MAGENTO_VISIBILITY_IN_CATALOG, self::MAGENTO_VISIBILITY_BOTH],
+                                              array $status = [self::MAGENTO_PRODUCT_STATUS_1]){
 
         $boolQuery->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('store_id', $storeIds));
         $boolQuery->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('visibility', $visibility));
@@ -484,6 +490,7 @@ class MagentoTranslator {
         }
 
         if($scoreFirst){
+            // Add score to the front of the array, so we sort by a document's score first before everything else
             $reversed = array_reverse($sortArray);
             $reversed['_score'] = 'desc';
             $sortArray = array_reverse($reversed);

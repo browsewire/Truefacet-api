@@ -14,9 +14,16 @@
 $apiPrefix = 'api';
 
 /**
- * Products
+ * Search/Autocomplete
+ */
+$namespace = 'ElasticSearch';
+Route::get("/$apiPrefix/search/autocomplete", "$namespace\\AutocompleteController@autocomplete");
+
+/**
+ * Search/Models/Products
  */
 $namespace = 'Models\\Products';
 $modelName = 'products';
 Route::get("/$apiPrefix/$modelName/search", "$namespace\\ProductsSearchController@search");
 // Route::resource("/$apiPrefix/$modelName", "$namespace\\ProductsController", ['only' => [ 'index', 'show' ]]);
+
