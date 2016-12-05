@@ -48,7 +48,7 @@ class ProductsSearchController extends ElasticSearchController {
 
             // Filters
             $boolQuery = new BoolQuery(true);
-            $boolQuery = $magentoTranslator->buildCommonFilters($boolQuery, $storeIds);
+            $boolQuery = $magentoTranslator->buildCommonProductFilters($boolQuery, $storeIds);
 
             if($categoryIds){
                 $boolQuery = $magentoTranslator->buildCategoryFilters($boolQuery, $categoryIds);
@@ -79,7 +79,7 @@ class ProductsSearchController extends ElasticSearchController {
             $builder->body()->from($this->pagingFrom);
             $builder->body()->size($this->pagingSize);
 
-            $esClient = Elasticsearch::connection(Elasticsearch::getDefaultConnection());
+            $esClient = Elasticsearch::connection(); // Gets default connection when no value passed
             $results =  $esClient->search($builder);
 
             // In debug mode, the query string is outputted in the response

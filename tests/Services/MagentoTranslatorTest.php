@@ -185,18 +185,18 @@ class MagentoTranslatorTest extends TestCase {
      * @group elasticSearch
      * @group magentoTranslator
      */
-    public function testBuildCommonFilters(){
+    public function testBuildCommonProductFilters(){
 
         $translator = clone $this->translator;
         $boolQuery = new BoolQuery();
-        $query = $translator->buildCommonFilters($boolQuery, ["1", "3"]);
+        $query = $translator->buildCommonProductFilters($boolQuery, ["1", "3"]);
         $this->assertEquals('{"bool":{"must":[{"term":{"store_id":["1","3"]}},{"term":{"visibility":["2","4"]}},{"term":{"status":["1"]}}]}}', (string) $query);
 
         $translator->setQuery(new Query());
         $testVisibility = "5";
         $testStatus = "90";
         $boolQuery = new BoolQuery();
-        $query = $translator->buildCommonFilters($boolQuery, ["1", "3"], [$testVisibility], [$testStatus]);
+        $query = $translator->buildCommonProductFilters($boolQuery, ["1", "3"], [$testVisibility], [$testStatus]);
         $this->assertEquals('{"bool":{"must":[{"term":{"store_id":["1","3"]}},{"term":{"visibility":["'.$testVisibility.'"]}},{"term":{"status":["'.$testStatus.'"]}}]}}', (string) $query);
     }
 
