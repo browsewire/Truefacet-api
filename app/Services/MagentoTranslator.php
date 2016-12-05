@@ -269,9 +269,8 @@ class MagentoTranslator {
             // If value of attrib should be converted to a `range` query
             $attribValueIsRange = $this->getIsAttribRange($attribCode);
             // The code, which is the key of the URL param, like 'gender' or 'brand'
-            $attribCode = $this->transformAttributeCode($attribCode);
+            list($attribCode, $attribOptionValues) = $this->transformAttributePair($attribCode, $attribOptionValues);
             $attribFilter = null;
-
 
             // Normalize attrib values to be arrays. This helps support input params where value is a string, as opposed
             // to an array. Note that these are always raw values, so it's always array or string
@@ -645,22 +644,33 @@ class MagentoTranslator {
     }
 
     /**
-     * Sometimes, the attribute code from Magento is meant to be searched on a different field. For example, when given
-     * a code of 'price', we actually want to search on the (ElasticSearch) field named 'special_price'.
+     * Transforms either the attribute code or the values array, or both, based on custom logic that Magento requires
      *
-     * @param $code
+     * For example, when given  a code of 'price', we actually want to search on the (ElasticSearch) field named
+     * 'special_price'.
+     *
+     * @param string $code
+     * @param array $values
+     *
      * @return string
      */
-    private function transformAttributeCode($code){
+    private function transformAttributePair($code, array $values){
         $transformedCode = (string) $code;
         switch ($code){
             case 'price':
+                // 'price' is normally the full, retail price. Whereas 'special_price' is the discounted/promo/etc
                 $transformedCode = 'special_price';
+                break;
+            case 'gender':
+                // When filtering on gender, also filter on 'Unisex' in addition to whatever was passed in
+                if(in_array('Mens',$values) || in_array('Womens',$values)){
+                    array_push($values, 'Unisex');
+                }
                 break;
             default:
                 break;
         }
 
-        return $transformedCode;
+        return [$transformedCode, $values];
     }
 }
