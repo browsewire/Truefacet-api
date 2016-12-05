@@ -268,15 +268,16 @@ class MagentoTranslator {
         foreach ($attributes as $attribCode => $attribOptionValues) {
             // If value of attrib should be converted to a `range` query
             $attribValueIsRange = $this->getIsAttribRange($attribCode);
-            // The code, which is the key of the URL param, like 'gender' or 'brand'
-            list($attribCode, $attribOptionValues) = $this->transformAttributePair($attribCode, $attribOptionValues);
-            $attribFilter = null;
-
             // Normalize attrib values to be arrays. This helps support input params where value is a string, as opposed
             // to an array. Note that these are always raw values, so it's always array or string
             if(!is_array($attribOptionValues)){
                 $attribOptionValues = [$attribOptionValues];
             }
+
+            // The code, which is the key of the URL param, like 'gender' or 'brand'
+            list($attribCode, $attribOptionValues) = $this->transformAttributePair($attribCode, $attribOptionValues);
+            $attribFilter = null;
+
 
             // When the attribCode is a range, there is no value map. Instead, it's an ES range
             //      e.g. {range: {gte: x, lte: y}}
