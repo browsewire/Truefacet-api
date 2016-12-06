@@ -70,7 +70,7 @@ class AutocompleteController extends ElasticSearchController {
             // Product-specific values
             //
             // Determines which fields will show up in the search results. "_source" will basically show everything
-            $builder->body()->fields(['name_en']);
+            $builder->body()->fields(['name_en','url_path_en']);
             $builder->body()->track_scores(true);
             $builder->body()->sort(
                 $magentoTranslator->buildSearchSortOrder(
