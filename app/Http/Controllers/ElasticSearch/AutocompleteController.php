@@ -1,6 +1,7 @@
 <?php namespace App\Http\Controllers\ElasticSearch;
 
 use App;
+use App\Models\ElasticSearch\Options\SortOrderOptions;
 use App\Models\ElasticSearch\Queries\BoolQuery;
 use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
@@ -72,10 +73,11 @@ class AutocompleteController extends ElasticSearchController {
             // Determines which fields will show up in the search results. "_source" will basically show everything
             $builder->body()->fields(['name_en','url_path_en']);
             $builder->body()->track_scores(true);
+            // Clumps types together, with 'category' types first as they're the most important type of result
             $builder->body()->sort(
                 $magentoTranslator->buildSearchSortOrder(
-                    $this->orderBy,
-                    (!is_null($this->searchValue) && !$this->hasOrderParam)
+                    '_type',
+                    new SortOrderOptions(SortOrderOptions::ORDER_ASC)
                 )
             );
             $builder->body()->from($this->pagingFrom);

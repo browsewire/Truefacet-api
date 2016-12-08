@@ -6,6 +6,7 @@ use App\Models\CatalogCategoryEntity;
 use App\Models\CoreConfigData;
 use App\Models\EavAttribute;
 use App\Models\ElasticSearch\Filters\FilteredClause;
+use App\Models\ElasticSearch\Options\SortOrderOptions;
 use App\Models\ElasticSearch\Queries\BoolQuery;
 use App\Models\ElasticSearch\Queries\MatchQuery;
 use App\Models\ElasticSearch\Queries\MultiMatchQuery;
@@ -448,60 +449,61 @@ class MagentoTranslator {
      *      $query = new Query();
      *      $query->body()->$sort($returnValue);
      *
-     * @param string $orderBy   "Order by" value. See ElasticSearchController::ORDER_BY*. The value is set during
-     *                          controller construction (ie, right as request comes in). If no value is present,
-     *                          a default value is set (ElasticSearchController::DEFAULT_ORDER)
-     * @param bool $scoreFirst  When true, will set to sort by ES score first, before everything else
+     * @param string $orderBy               "Order by" value. See ElasticSearchController::ORDER_BY*. The value is set
+     *                                      during controller construction (ie, right as request comes in). If no
+     *                                      value is present, a default value is set
+     *                                      (ElasticSearchController::DEFAULT_ORDER)
+     * @param bool $scoreFirst              When true, will set to sort by ES score first, before everything else
+     * @param SortOrderOptions $sortOptions Sort options, such as ascending or descending. If not set, will default to
+     *                                      descending order and SortOrderOptions defaults
      *
      * @return array
      *
      * @see ElasticSearchController::__construct
      */
-    public function buildSearchSortOrder($orderBy, $scoreFirst = false){
+    public function buildSearchSortOrder($orderBy, SortOrderOptions $sortOptions = null, $scoreFirst = false){
         $sortArray = [];
 
          if(!is_null($orderBy)){
             switch ($orderBy){
                 case ElasticSearchController::ORDER_BY_PRICE_DESC:
-                    $sortArray['special_price'] = [
-                        "order" => "desc",
-                        "missing" => "_last",
-                        "ignore_unmapped" => true
-                    ];
+                    if(is_null($sortOptions)){
+                        $sortOptions = new SortOrderOptions(SortOrderOptions::ORDER_DESC);
+                    }
+                    $sortArray['special_price'] = $sortOptions->toArray();
                     break;
                 case ElasticSearchController::ORDER_BY_PRICE_ASC:
-                    $sortArray['special_price'] = [
-                        "order" => "asc",
-                        "missing" => "_last",
-                        "ignore_unmapped" => true
-                    ];
+                    if(is_null($sortOptions)){
+                        $sortOptions = new SortOrderOptions(SortOrderOptions::ORDER_ASC);
+                    }
+                    $sortArray['special_price'] = $sortOptions->toArray();
                     break;
                 case ElasticSearchController::ORDER_BY_NEW_ARRIVAL:
-                    $sortArray['id'] = [
-                        "order" => "desc",
-                        "missing" => "_last",
-                        "ignore_unmapped" => true
-                    ];
+                    if(is_null($sortOptions)){
+                        $sortOptions = new SortOrderOptions(SortOrderOptions::ORDER_DESC);
+                    }
+                    $sortArray['id'] = $sortOptions->toArray();
                     break;
                 // Intentional fall-through, as the default is always to order new arrivals by desc order
                 case ElasticSearchController::ORDER_BY_POSITION:
                 default:
+                    // For custom, non-position orders
+                    if($orderBy !== ElasticSearchController::ORDER_BY_POSITION){
+                        if(is_null($sortOptions)){
+                            $sortOptions = new SortOrderOptions(SortOrderOptions::ORDER_DESC);
+                        }
+                        $sortArray[$orderBy] = $sortOptions->toArray();
+                    }
+
+                    // Position of product in category
                     if($this->getShouldRandomize()){
                         $positionFieldName = $this->getCategoryToRandomize();
                         // Note that the order of operations here is important. Should order first by position, then by ID
                         // and then lastly, by score
-                        $sortArray[$positionFieldName] = [
-                            "order" => "asc",
-                            "missing" => "_last",
-                            "unmapped_type" => "long"
-                        ];
+                        $sortArray[$positionFieldName] = (new SortOrderOptions(SortOrderOptions::ORDER_ASC))->toArray();
                     }
                     // 'id' is the integer form of 'entity_id'
-                    $sortArray['id'] = [
-                        "order" => "desc",
-                        "missing" => "_last",
-                        "ignore_unmapped" => true
-                    ];
+                    $sortArray['id'] = (new SortOrderOptions(SortOrderOptions::ORDER_DESC))->toArray();
             }
         }
 
