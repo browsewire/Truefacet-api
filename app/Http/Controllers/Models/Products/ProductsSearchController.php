@@ -73,6 +73,7 @@ class ProductsSearchController extends ElasticSearchController {
             $builder->body()->sort(
                 $magentoTranslator->buildSearchSortOrder(
                     $this->orderBy,
+                    null,
                     (!is_null($this->searchValue) && !$this->hasOrderParam)
                 )
             );

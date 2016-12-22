@@ -221,11 +221,12 @@ class MagentoTranslatorTest extends TestCase {
 
         // ElasticSearchController::ORDER_BY_PRICE_DESC
         $resultArray = $translator->buildSearchSortOrder(ElasticSearchController::ORDER_BY_PRICE_DESC);
+
         $expected = [
             'special_price' => [
                 "order" => "desc",
                 "missing" => "_last",
-                "ignore_unmapped" => true
+                "unmapped_type" => 'long'
             ],
             '_score' => 'desc'
         ];
@@ -237,7 +238,7 @@ class MagentoTranslatorTest extends TestCase {
             'special_price' => [
                 "order" => "asc",
                 "missing" => "_last",
-                "ignore_unmapped" => true
+                "unmapped_type" => 'long'
             ],
             '_score' => 'desc'
         ];
@@ -249,7 +250,7 @@ class MagentoTranslatorTest extends TestCase {
             'id' => [
                 "order" => "desc",
                 "missing" => "_last",
-                "ignore_unmapped" => true
+                "unmapped_type" => 'long'
             ],
             '_score' => 'desc'
         ];
@@ -275,20 +276,20 @@ class MagentoTranslatorTest extends TestCase {
             'id' => [
                 "order" => "desc",
                 "missing" => "_last",
-                "ignore_unmapped" => true
+                "unmapped_type" => 'long'
             ],
             '_score' => 'desc'
         ];
         $this->assertEquals($expected, $resultArray);
 
         // Score first
-        $resultArray = $translator->buildSearchSortOrder(ElasticSearchController::ORDER_BY_PRICE_DESC, true);
+        $resultArray = $translator->buildSearchSortOrder(ElasticSearchController::ORDER_BY_PRICE_DESC, null, true);
         $expected = [
             '_score' => 'desc',
             'special_price' => [
                 "order" => "desc",
                 "missing" => "_last",
-                "ignore_unmapped" => true
+                "unmapped_type" => 'long'
             ]
         ];
         $this->assertEquals($expected, $resultArray);
