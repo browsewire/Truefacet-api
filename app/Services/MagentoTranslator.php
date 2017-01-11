@@ -384,8 +384,10 @@ class MagentoTranslator {
 
         foreach ($categoryIds as $id){
             $categoryTerms[] = new Term("categories", (int) $id);
+            // Note that this serves as validation. Try to find category by that ID, or throw an exception
+            $category = CatalogCategoryEntity::findOrFail($id);
 
-            $childIdsArray = $this->getChildCategoryIds($id);
+            $childIdsArray = $category->getChildCategoryIds($id);
             foreach($childIdsArray as $childId){
                 // casting to an int prevents the value from being surrounded by double-quotes in
                 // the eventual stringified JSON
@@ -600,50 +602,6 @@ class MagentoTranslator {
         $functionScore->functionScore()->score_mode = 'sum';
 
         return $functionScore;
-    }
-
-    /**
-     * Returns all child category IDs, if any. Result is cached at each level.
-     *
-     * For example, in a tree structure such as:
-     *
-     *       13
-     *      /  \
-     *     8   12
-     *        /  \
-     *       60  61
-     *
-     * There will be a Redis key/value for all nodes, not just the root (13).
-     *
-     * @param string $categoryId    Primary key value of CatalogCategoryEntity
-     * @param array $childIds       All existing childIds that are known for this categoryId. Mainly used for the
-     *                              recursive functionality
-     *
-     * @return array Child category IDs. Empty array if none found
-     */
-    private function getChildCategoryIds($categoryId, $childIds=[]){
-        $variableKey = $categoryId.','.implode(',', $childIds);
-        $redisKey = Cacheable::getRedisKey($variableKey, 'childCategoryIds', CatalogCategoryEntity::$redisPrimaryKey);
-
-        // Can't use $this in closures, sadly
-        $self = $this;
-        $childIds = Cacheable::getFromCacheOrSet($redisKey, function() use ($categoryId, $childIds, $self){
-            $children = CatalogCategoryEntity::getByParentId($categoryId);
-
-            if($children->count() > 0){
-                /** @var CatalogCategoryEntity $childCategory */
-                foreach ($children as $childCategory){
-                    $childCategoryId = $childCategory->getKey();
-
-                    $childIds = $self->getChildCategoryIds($childCategoryId, $childIds);
-                    $childIds[] = (string) $childCategoryId;
-                }
-            }
-
-            return $childIds;
-        });
-
-        return $childIds;
     }
 
     /**

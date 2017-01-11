@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Traits\Cacheable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
@@ -23,9 +24,12 @@ use Illuminate\Database\Eloquent\Model;
  * @property Collection $varchar        CatalogCategoryEntityVarchar objects
  *
  * @method static $this find(integer $id, integer $columns = ['*']):$this
+ * @method static $this findOrFail(integer $id, integer $columns = ['*']):$this
  */
 class CatalogCategoryEntity extends Model
 {
+    use Cacheable;
+
     public static $redisPrimaryKey = 'catalog_category_entity';
 
     protected $table = 'catalog_category_entity';
@@ -79,11 +83,59 @@ class CatalogCategoryEntity extends Model
         return $this->hasMany('App\Models\CatalogCategoryEntityVarchar', 'entity_id', 'entity_id');
     }
 
+
     /**
-     * @param $parentId
+     * Returns all child category IDs, if any. Result is cached at each level.
+     *
+     * For example, in a tree structure such as:
+     *
+     *       13
+     *      /  \
+     *     8   12
+     *        /  \
+     *       60  61
+     *
+     * There will be a Redis key/value for all nodes, not just the root (13).
+     *
+     * @param array $childIds       All existing childIds that are known for this categoryId. Mainly used for the
+     *                              recursive functionality
+     *
+     * @return array Child category IDs. Empty array if none found
+     */
+    public function getChildCategoryIds($childIds=[]){
+        $thisId = $this->getKey();
+        $variableKey = $thisId.','.implode(',', $childIds);
+        $redisKey = self::getRedisKey($variableKey, 'childCategoryIds', CatalogCategoryEntity::$redisPrimaryKey);
+
+        $self = $this; // Can't use $this in closures, sadly
+
+        $childIds = self::getFromCacheOrSet($redisKey, function() use ($self, $childIds, $thisId){
+            $children = CatalogCategoryEntity::getByParentId($thisId);
+
+            if($children->count() > 0){
+                /** @var CatalogCategoryEntity $childCategory */
+                foreach ($children as $childCategory){
+                    $childCategoryId = $childCategory->getKey();
+                    $childCategory = CatalogCategoryEntity::find($childCategoryId);
+
+                    $childIds = $childCategory->getChildCategoryIds($childIds);
+                    $childIds[] = (string) $childCategoryId;
+                }
+            }
+
+            return $childIds;
+        });
+
+        return $childIds;
+    }
+
+    /**
+     * Returns collection of categories with the specified parent (category) ID
+     *
+     * @param mixed $parentId
      * @return Collection
      */
     public static function getByParentId($parentId){
-        return CatalogCategoryEntity::where('parent_id', '=', $parentId)->get();
+        return self::where('parent_id', '=', $parentId)->get();
     }
 }
