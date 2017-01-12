@@ -8,9 +8,9 @@ use Symfony\Component\Process\Exception\LogicException;
 
 trait Cacheable {
     /**
-     * @var int Default expiration time for Redis keys
+     * @var int Default expiration time for Redis keys, in seconds
      */
-    public static $expirationTime = 86400;
+    public static $expirationTime = 86400; // 24 hours
 
     /**
      * Gets and/or sets a Redis key/value. Stores a serialized version, and unserializes the retrieved value. When a
