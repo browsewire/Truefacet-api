@@ -2,9 +2,13 @@
 
 namespace App\Models;
 
+use App\Constants\ValueType;
+use App\Exceptions\Models\ModelNotFoundException;
 use App\Models\Traits\Cacheable;
+use App\Services\MagentoTranslator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Symfony\Component\Routing\Exception\InvalidParameterException;
 
 /**
  * Class CatalogCategoryEntity
@@ -83,9 +87,9 @@ class CatalogCategoryEntity extends Model
         return $this->hasMany('App\Models\CatalogCategoryEntityVarchar', 'entity_id', 'entity_id');
     }
 
-
     /**
      * Returns all child category IDs, if any. Result is cached at each level.
+     * ------
      *
      * For example, in a tree structure such as:
      *
@@ -97,6 +101,8 @@ class CatalogCategoryEntity extends Model
      *
      * There will be a Redis key/value for all nodes, not just the root (13).
      *
+     * ####Note: cached for default time.
+     *
      * @param array $childIds       All existing childIds that are known for this categoryId. Mainly used for the
      *                              recursive functionality
      *
@@ -105,7 +111,7 @@ class CatalogCategoryEntity extends Model
     public function getChildCategoryIds($childIds=[]){
         $thisId = $this->getKey();
         $variableKey = $thisId.','.implode(',', $childIds);
-        $redisKey = self::getRedisKey($variableKey, 'childCategoryIds', CatalogCategoryEntity::$redisPrimaryKey);
+        $redisKey = self::getRedisKey($variableKey, 'childCategoryIds', self::$redisPrimaryKey);
 
         $self = $this; // Can't use $this in closures, sadly
 
@@ -137,5 +143,101 @@ class CatalogCategoryEntity extends Model
      */
     public static function getByParentId($parentId){
         return self::where('parent_id', '=', $parentId)->get();
+    }
+
+    /**
+     * Returns first found CatalogCategoryEntity by its URL path (attribute_code = 'url_path')
+     *
+     * This assumes that the 'url_path' of a category is unique. Therefore, this will only ever return a single
+     * category. Never a collection/multiple.
+     *
+     * @param $url
+     * @param array $storeIds
+     * @return CatalogCategoryEntity|null
+     */
+    public static function getByUrlPath($url, $storeIds = [MagentoTranslator::MAGENTO_MAIN_STORE_ID]){
+
+        $eavValue = self::getByAttrCodeValue('url_path', $url, ValueType::VARCHAR, $storeIds);
+        if($eavValue){
+            return self::find($eavValue->getKey());
+        }
+        else{
+            return null;
+        }
+    }
+
+    /**
+     * Gets Category attribute code by both code and value.
+     *
+     * ####Note: cached for default time.
+     *
+     * @param string $code          Attribute code, as a string
+     * @param string $value         Attribute code's value to search for
+     * @param string $valueType     The type of attribute value to search on (datetime, string, etc)
+     *                              The value is a string, but
+     * @param array $storeIds       Store IDs to search on. Default: MagentoTranslator::MAGENTO_MAIN_STORE_ID
+     *
+     * @return  CatalogCategoryEntity|null
+     *
+     * @see ValueType For valid values for the $valueType parameter
+     *
+     * TODO If EAV is to be used more often within Laravel, perhaps consider https://github.com/IsraelOrtuno/Eavquent
+     */
+    protected static function getByAttrCodeValue($code, $value, string $valueType, $storeIds = [MagentoTranslator::MAGENTO_MAIN_STORE_ID]){
+        $variableKey = $code.$value.$valueType.implode(',', $storeIds);
+        $redisKey = self::getRedisKey($variableKey, 'childCategoryIds', self::$redisPrimaryKey);
+
+        /** @var CatalogCategoryEntity|null $categoryEntity */
+        $categoryEntity = self::getFromCacheOrSet($redisKey, function() use ($code, $value, $valueType, $storeIds){
+            $valueClass = null;
+            switch ($valueType){
+                case ValueType::DATETIME:
+                    $valueClass = CatalogCategoryEntityDatetime::class;
+                    break;
+                case ValueType::DECIMAL:
+                    $valueClass = CatalogCategoryEntityDecimal::class;
+                    break;
+                case ValueType::INT:
+                    $valueClass = CatalogCategoryEntityInt::class;
+                    break;
+                case ValueType::TEXT:
+                    $valueClass = CatalogCategoryEntityText::class;
+                    break;
+                case ValueType::VARCHAR:
+                    $valueClass = CatalogCategoryEntityVarchar::class;
+                    break;
+                default:
+                    throw new InvalidParameterException("$valueType is not a valid attribute value type. See ValueType constants for valid values.");
+            }
+
+            /** @var Collection $urlPathAttributeId */
+            $urlPathAttributeId = EavAttribute::getByCode($code, $storeIds);
+            /** @var EavAttribute|null $urlPathAttributeId */
+            $urlPathAttributeId = (isset($urlPathAttributeId[0])) ? $urlPathAttributeId[0] : null;
+
+            if(is_null($urlPathAttributeId)){
+                throw new ModelNotFoundException(EavAttribute::class);
+            }
+
+            /** @var    CatalogCategoryEntityDatetime|
+             *          CatalogCategoryEntityDecimal|
+             *          CatalogCategoryEntityInt|
+             *          CatalogCategoryEntityText|
+             *          CatalogCategoryEntityVarchar
+             * $eavValue */
+            $eavValue = $valueClass::where('value', '=', $value)
+                ->whereIn('store_id', $storeIds)
+                ->where('attribute_id', '=', $urlPathAttributeId->getKey())
+                ->first();
+
+            if($eavValue && $eavValue->entity_id){
+                return self::find($eavValue->entity_id);
+            }
+            else{
+                return null;
+            }
+        });
+
+        return $categoryEntity;
     }
 }

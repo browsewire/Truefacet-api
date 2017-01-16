@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\ElasticSearch\Query;
+use App\Services\AutocompleteService;
 use App\Services\MagentoTranslator;
 use Illuminate\Support\ServiceProvider;
 use League\Flysystem\Exception;
@@ -35,6 +36,10 @@ class ElasticSearchServiceProvider extends ServiceProvider
             $builder = $params[0];
 
             return new MagentoTranslator($builder);
+        });
+
+        $app->singleton('App\Services\AutocompleteService', function ($app) {
+            return new AutocompleteService();
         });
     }
 }

@@ -14,9 +14,7 @@ use App\Models\ElasticSearch\Query;
 use App\Models\Traits\Cacheable;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Http\Request;
 use InvalidArgumentException;
-use Log;
 use PHPFluent\ElasticQueryBuilder\Term;
 
 /**
@@ -221,6 +219,8 @@ class MagentoTranslator {
      *
      * @see EavAttribute::getByCode()
      * @see MagentoTranslator::setCommonFilters()
+     *
+     * TODO make this a very long-lived, cached lookup?
      */
     public function getStoreIds($idsToString = true){
 
@@ -387,7 +387,7 @@ class MagentoTranslator {
             // Note that this serves as validation. Try to find category by that ID, or throw an exception
             $category = CatalogCategoryEntity::findOrFail($id);
 
-            $childIdsArray = $category->getChildCategoryIds($id);
+            $childIdsArray = $category->getChildCategoryIds();
             foreach($childIdsArray as $childId){
                 // casting to an int prevents the value from being surrounded by double-quotes in
                 // the eventual stringified JSON

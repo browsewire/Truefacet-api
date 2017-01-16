@@ -1,6 +1,9 @@
 <?php
 
 use App\Models\CatalogCategoryEntity;
+use App\Models\CatalogCategoryEntityVarchar;
+use App\Models\CoreStore;
+use App\Models\EavAttribute;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 
 class CatalogCategoryEntityTest extends TestCase {
@@ -38,5 +41,41 @@ class CatalogCategoryEntityTest extends TestCase {
         $expectedArray = [$catA_child_child1->getKey(), $catA_child_child2->getKey(), $catA_child->getKey()];
         $this->assertEquals($expectedArray, $childIds);
 	}
+
+    /**
+     * @group models
+     */
+	public function testGetByUrlPath(){
+        $testUrlPath = 'hey/this/is/test.html';
+        $categoryTypeId = 9;
+
+        $coreWebsite = new \App\Models\CoreWebsite();
+        $coreWebsite->save();
+        $coreStoreGroup = new \App\Models\CoreStoreGroup($coreWebsite, 'Main');
+        $coreStoreGroup->save();
+        $store = new CoreStore('main', 0, true, $coreWebsite, $coreStoreGroup);
+        $store->save();
+
+        $catA = new CatalogCategoryEntity();
+        $catA->save();
+        $urlPathAttr = new EavAttribute();
+        $urlPathAttr->entity_type_id = $categoryTypeId;
+        $urlPathAttr->attribute_code = 'url_path';
+        $urlPathAttr->backend_type = 'varchar';
+        $urlPathAttr->save();
+        $catAttribute = new CatalogCategoryEntityVarchar();
+        $catAttribute->entity_type_id = $categoryTypeId;
+        $catAttribute->attribute_id = $urlPathAttr->getKey();
+        $catAttribute->store_id = $store->getKey();
+        $catAttribute->entity_id = $catA->getKey();
+        $catAttribute->value = $testUrlPath;
+        $catAttribute->save();
+
+        $returnedCategory = CatalogCategoryEntity::getByUrlPath($testUrlPath, [$store->getKey()]);
+        $this->assertEquals($catA->getKey(), $returnedCategory->getKey());
+
+        $returnedCategory = CatalogCategoryEntity::getByUrlPath('nonexistent/Url/Path', [$store->getKey()]);
+        $this->assertNull($returnedCategory);
+    }
 
 }

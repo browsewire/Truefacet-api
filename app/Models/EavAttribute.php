@@ -138,7 +138,7 @@ class EavAttribute extends Model
      * @param bool $withOptionValues    When true, will eager-load any associated EavAttributeOptionValue objects along
      *                                  with it. Default: false
      *
-     * @return EavAttribute
+     * @return Collection|EavAttribute
      */
     public static function getByCode($attributeCode, array $storeIds, $withOptionValues=false){
         $redisKey = static::getRedisKey($attributeCode, 'attribute_code');
@@ -150,19 +150,19 @@ class EavAttribute extends Model
 
             if($withOptionValues){
                 $attribute = $attribute->with('optionValues');
+
+                // Only return EavOptionValues with the defined storeId
+                $attribute = $attribute->whereHas('optionValues', function ($query) use ($storeIds) {
+                    /** @var \Illuminate\Database\Eloquent\Builder $query */
+                    /** @var \Illuminate\Database\Query\Builder $queryBuilder */
+
+                    // Get the underlying query builder (ie, turn Eloquent\Builder --> Query\Builder). This is mainly so we
+                    // can use the whereIn() function
+                    $queryBuilder = $query->getQuery();
+                    $queryBuilder = $queryBuilder->whereIn('store_id', $storeIds);
+                    $query->setQuery($queryBuilder);
+                });
             }
-
-            // Only return EavOptionValues with the defined storeId
-            $attribute = $attribute->whereHas('optionValues', function ($query) use ($storeIds) {
-                /** @var \Illuminate\Database\Eloquent\Builder $query */
-                /** @var \Illuminate\Database\Query\Builder $queryBuilder */
-
-                // Get the underlying query builder (ie, turn Eloquent\Builder --> Query\Builder). This is mainly so we
-                // can use the whereIn() function
-                $queryBuilder = $query->getQuery();
-                $queryBuilder = $queryBuilder->whereIn('store_id', $storeIds);
-                $query->setQuery($queryBuilder);
-            });
 
             return $attribute
                 ->where('attribute_code', '=', $attributeCode)
