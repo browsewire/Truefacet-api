@@ -349,7 +349,8 @@ class MagentoTranslatorTest extends TestCase {
         // Combine the bool and multimatch
         $query = $translator->setCustomSearchVals($testBool,$testMultiMatch);
         //
-        $this->assertEquals('{"body":{"min_score":'.MagentoTranslator::SEARCH_MIN_SCORE.',"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":true,"must":[{"term":{"testKeyA":"testValA"}},{"bool":{"_cache":true,"should":[{"term":{"categories":'.$testCatA->getKey().'}},{"term":{"categories":'.$testCatB->getKey().'}}]}}]}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}}}', (string) $query);
+        $categoriesTerms = '{"terms":{"categories":['.$testCatA->getKey().','.$testCatB->getKey().']}}';
+        $this->assertEquals('{"body":{"min_score":'.MagentoTranslator::SEARCH_MIN_SCORE.',"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":true,"must":[{"term":{"testKeyA":"testValA"}},'.$categoriesTerms.']}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}}}', (string) $query);
 
         // DO Randomize, we only pass in one cat ID
         $testBool = new BoolQuery(true);
@@ -363,7 +364,8 @@ class MagentoTranslatorTest extends TestCase {
         // Combine the bool and multimatch
         $query = $translator->setCustomSearchVals($testBool,$testMultiMatch);
         //
-        $innerQuery = '{"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":true,"must":[{"term":{"testKeyA":"testValA"}},{"bool":{"_cache":true,"should":[{"term":{"categories":'.$testCatA->getKey().'}}]}}]}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}';
+        $categoriesTerms = '{"terms":{"categories":['.$testCatA->getKey().']}}';
+        $innerQuery = '{"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":true,"must":[{"term":{"testKeyA":"testValA"}},'.$categoriesTerms.']}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}';
         $outer = '{"body":{"min_score":'.MagentoTranslator::SEARCH_MIN_SCORE.',"query":{"functionScore":'.$innerQuery.',"functions":[{"random_score":{"seed":"'.$seedString.'"}}],"score_mode":"sum"}}}}';
         $this->assertEquals($outer, (string) $query);
 

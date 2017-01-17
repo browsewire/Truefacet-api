@@ -113,16 +113,14 @@ class CatalogCategoryEntity extends Model
         $variableKey = $thisId.','.implode(',', $childIds);
         $redisKey = self::getRedisKey($variableKey, 'childCategoryIds', self::$redisPrimaryKey);
 
-        $self = $this; // Can't use $this in closures, sadly
-
-        $childIds = self::getFromCacheOrSet($redisKey, function() use ($self, $childIds, $thisId){
-            $children = CatalogCategoryEntity::getByParentId($thisId);
+        $childIds = self::getFromCacheOrSet($redisKey, function() use ($childIds, $thisId){
+            $children = self::getByParentId($thisId);
 
             if($children->count() > 0){
                 /** @var CatalogCategoryEntity $childCategory */
                 foreach ($children as $childCategory){
                     $childCategoryId = $childCategory->getKey();
-                    $childCategory = CatalogCategoryEntity::find($childCategoryId);
+                    $childCategory = self::find($childCategoryId);
 
                     $childIds = $childCategory->getChildCategoryIds($childIds);
                     $childIds[] = (string) $childCategoryId;

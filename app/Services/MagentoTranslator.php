@@ -348,7 +348,14 @@ class MagentoTranslator {
     /**
      * Builds category filters and sets category-specific behavior for the query
      *
-     * 1. Adds all category IDs, along with any child IDs, as SHOULD filters to the query. Result will be:
+     * 1. Adds all category IDs, along with any child IDs, as SHOULD filters to the query. These are the categories that
+     *    we should search on.
+     *
+     *    Basically, Magento will pass in a category that it wants results from. We will additionally get all child
+     *    categories (recursively), as Magento assumes that if it requests all products from the "Watches"
+     *    category, it'll also get any watches that are in "Mens Watches" & "Womens Watches".
+     *
+     *    Result will be ($categoriesShould):
      *
      *      {
      *        "must" : [
@@ -381,6 +388,8 @@ class MagentoTranslator {
             $this->categoryToRandomize = $categoryIds[0];
         }
 
+        // Note that there may be duplicate category IDs here. As far as ElasticSearch is concerned, that is ok. An ID
+        // appearing twice will not mean it has a special boost
         $categoriesToSearchOn = [];
 
         foreach ($categoryIds as $id){
