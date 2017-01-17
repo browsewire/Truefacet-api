@@ -11,6 +11,7 @@ use App\Models\ElasticSearch\Queries\BoolQuery;
 use App\Models\ElasticSearch\Queries\MatchQuery;
 use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
+use App\Models\ElasticSearch\Terms\Terms;
 use App\Models\Traits\Cacheable;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
@@ -380,10 +381,10 @@ class MagentoTranslator {
             $this->categoryToRandomize = $categoryIds[0];
         }
 
-        $categoryTerms = [];
+        $categoriesToSearchOn = [];
 
         foreach ($categoryIds as $id){
-            $categoryTerms[] = new Term("categories", (int) $id);
+            $categoriesToSearchOn[] = (int) $id;
             // Note that this serves as validation. Try to find category by that ID, or throw an exception
             $category = CatalogCategoryEntity::findOrFail($id);
 
@@ -391,14 +392,13 @@ class MagentoTranslator {
             foreach($childIdsArray as $childId){
                 // casting to an int prevents the value from being surrounded by double-quotes in
                 // the eventual stringified JSON
-                $categoryTerms[] = new Term("categories", (int) $childId);
+                $categoriesToSearchOn[] = (int) $childId;
             }
         }
 
-        $shouldBlock = new BoolQuery(true);
-        $shouldBlock->addMultipleClauses(BoolQuery::BOOLTYPE_SHOULD, $categoryTerms);
+        $categoriesTerms = new Terms('categories',$categoriesToSearchOn);
 
-        $boolQuery->addSingleClause(BoolQuery::BOOLTYPE_MUST, $shouldBlock);
+        $boolQuery->addSingleClause(BoolQuery::BOOLTYPE_MUST, $categoriesTerms);
 
         return $boolQuery;
     }

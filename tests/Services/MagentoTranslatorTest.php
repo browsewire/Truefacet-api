@@ -165,19 +165,20 @@ class MagentoTranslatorTest extends TestCase {
         $catA_child_child2 = new CatalogCategoryEntity();
         $catA_child_child2->parent_id = $catA_child->getKey();
         $catA_child_child2->save();
-
         // And the boolquery
         $boolQuery = new BoolQuery(true);
 
         $result = $this->translator->buildCategoryFilters($boolQuery, [$catA->getKey(), $catB->getKey()]);
-        $categoryShoulds = sprintf('{"term":{"categories":%s}},{"term":{"categories":%s}},{"term":{"categories":%s}},{"term":{"categories":%s}},{"term":{"categories":%s}},{"term":{"categories":%s}}',
+        $categoryIds = [
             $catA->getKey(),
             $catA_child_child1->getKey(),
             $catA_child_child2->getKey(),
             $catA_child->getKey(),
             $catB->getKey(),
-            $catB_child->getKey());
-        $expected = '{"bool":{"_cache":true,"must":[{"bool":{"_cache":true,"should":['.$categoryShoulds.']}}]}}';
+            $catB_child->getKey()
+        ];
+        $categoryShoulds = sprintf('{"terms":{"categories":[%s]}}', implode(',',$categoryIds));
+        $expected = '{"bool":{"_cache":true,"must":['.$categoryShoulds.']}}';
         $this->assertEquals($expected, (string) $result);
     }
 
