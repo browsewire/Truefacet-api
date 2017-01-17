@@ -1,5 +1,8 @@
 <?php namespace App\Services;
 
+use App\Exceptions\Http\HttpInvalidParamException;
+use App\Exceptions\Models\AttributeCodeValueException;
+use App\Exceptions\Models\InvalidAttributeValue;
 use App\Exceptions\Models\ModelNotFoundException;
 use App\Http\Controllers\ElasticSearch\ElasticSearchController;
 use App\Models\CatalogCategoryEntity;
@@ -14,10 +17,10 @@ use App\Models\ElasticSearch\Query;
 use App\Models\Traits\Cacheable;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Log;
 use PHPFluent\ElasticQueryBuilder\Term;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Class MagentoTranslator
@@ -263,6 +266,8 @@ class MagentoTranslator {
      * @return BoolQuery
      *
      * @throws InvalidArgumentException When $boolType is not an accepted value
+     * @throws InvalidAttributeValue If receiving a non-numeric value for a range
+     * @throws InvalidAttributeValue When unable to convert attrib value to its numeric ID
      */
     public function buildAttributeFilters(BoolQuery &$boolQuery, array $attributes, array $storeIds, $boolType = BoolQuery::BOOLTYPE_MUST){
 
@@ -279,7 +284,6 @@ class MagentoTranslator {
             list($attribCode, $attribOptionValues) = $this->transformAttributePair($attribCode, $attribOptionValues);
             $attribFilter = null;
 
-
             // When the attribCode is a range, there is no value map. Instead, it's an ES range
             //      e.g. {range: {gte: x, lte: y}}
             if($attribValueIsRange){
@@ -287,8 +291,25 @@ class MagentoTranslator {
                 $gte = $rangeValues[0];
                 $lte = isset($rangeValues[1]) ? $rangeValues[1] : null;
 
+                // Convert any potential floats to ints, then validate to make sure it's an integer
+                //
+                // First, the lower bound value ($gte)
+                if($gteFloat = filter_var($gte, FILTER_VALIDATE_FLOAT)){
+                    $gte = round($gteFloat, 0);
+                }
+                if(!$gteValid = filter_var($gte, FILTER_VALIDATE_INT)){
+                    throw new InvalidAttributeValue($attribCode, $gte);
+                }
+                // Then, the upper bound value ($lte)
+                if($lteFloat = filter_var($lte, FILTER_VALIDATE_FLOAT)){
+                    $lte = round($lteFloat, 0);
+                }
+                if(!$lteValid = filter_var($lte, FILTER_VALIDATE_INT)){
+                    throw new InvalidAttributeValue($attribCode, $lte);
+                }
+
                 // Returns a NEW query, that looks like: {"range":{"price":{"gte":7000,"lte":9000}}}
-                $range = Query::createRange($attribCode, $gte, null, $lte);
+                $range = Query::createRange($attribCode, $gteValid, null, $lteValid);
 
                 $attribFilter = $range;
             }
@@ -312,19 +333,26 @@ class MagentoTranslator {
                 foreach ($attribOptionValues as $attribValue){
                     // Part 2: Make the terms
                     // -----------------------
-                    // When the attrib option value is found in the map, use the ID. If not found, just use the
-                    // value. This is necessary for certain attribs like 'color', which use the option_id
+                    // When the attrib option value is found in the map as a key, use the ID. If not found, just use the
+                    // value from input. This is necessary for certain attribs like 'color', which use the option_id
                     // instead of the option's value.
                     //
                     // As an example, normally:
                     //      manufacturer=Cartier    *becomes*   Term("manufacturer", "4766")
                     // But for things like 'color' which already are passed in as IDs:
                     //      color=123               *stays*     Term("color", "123")
+                    //
                     if(array_key_exists($attribValue, $optionValuesMap)){
+                        // For attributes like 'manufacturer', where we have to look up the ID for a
+                        // passed in value of "Cartier"
                         $filtersToAdd[] = new Term($attribCode, (string) $optionValuesMap[$attribValue]);
                     }
-                    else{
+                    else if(in_array($attribValue, $optionValuesMap)){
+                        // For attributes like 'color', where the ID is already passed in
                         $filtersToAdd[] = new Term($attribCode, (string) $attribValue);
+                    }
+                    else{
+                        throw new InvalidAttributeValue($attribCode, $attribValue, 'Unable to find matching numeric ID value');
                     }
                 }
 
