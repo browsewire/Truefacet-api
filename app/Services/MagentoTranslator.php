@@ -331,6 +331,11 @@ class MagentoTranslator {
                 $filtersToAdd = [];
 
                 foreach ($attribOptionValues as $attribValue){
+                    // Occasionally, Magento may have manufacturer (or other attrib values) with a trailing space. eg,
+                    // "Patek Philippe" brand may have a value of "Patek " due to somewhat inaccurate imports, etc
+                    // (note the trailing space)
+                    $attribValue = trim($attribValue);
+
                     // Part 2: Make the terms
                     // -----------------------
                     // When the attrib option value is found in the map as a key, use the ID. If not found, just use the
@@ -352,7 +357,7 @@ class MagentoTranslator {
                         $filtersToAdd[] = new Term($attribCode, (string) $attribValue);
                     }
                     else{
-                        throw new InvalidAttributeValue($attribCode, $attribValue, 'Unable to find matching numeric ID value');
+                        Log::error("Attribute of $attribCode has invalid value: $attribValue. Unable to find matching numeric ID value in lookup array.");
                     }
                 }
 
