@@ -133,7 +133,7 @@ class MagentoTranslatorTest extends TestCase {
         $boolQuery = new BoolQuery(true);
         $query = $this->translator->buildAttributeFilters($boolQuery, $attributes, [$store]);
 
-        $expected = sprintf('{"bool":{"_cache":true,"must":[{"range":{"special_price":{"gte":"%s","lte":"%s"}}}]}}', $lowerPrice, $upperPrice);
+        $expected = sprintf('{"bool":{"_cache":true,"must":[{"range":{"special_price":{"gte":%s,"lte":%s}}}]}}', $lowerPrice, $upperPrice);
         $this->assertEquals($expected, (string) $query);
     }
 

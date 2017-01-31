@@ -290,6 +290,7 @@ class MagentoTranslator {
                 // Using `preg_split()` instead of `explode()` so we don't get empty strings. For example, "9000-" will
                 // return ["9000",""]. But we expect just ["9000"].
                 $rangeValues = preg_split('/'.self::MAGENTO_RANGE_DELIMITER.'/', $attribOptionValues[0], 2, PREG_SPLIT_NO_EMPTY);
+                $oldValues = explode(self::MAGENTO_RANGE_DELIMITER, $attribOptionValues[0]);
                 $gte = $rangeValues[0];
                 $lte = (isset($rangeValues[1])) ? $rangeValues[1] : null;
 
@@ -335,6 +336,10 @@ class MagentoTranslator {
                 // ----------------------------
                 // Dictionary used to match option value to option ID
                 $optionValuesMap = EavAttribute::buildAttributeValuesMap($attribCode, $storeIds);
+                // Used to determine if a value exists. Faster, and more accurate than in_array(). For example,
+                // using `in_array()`, the value of '2478blalhblah' will match ["key" => 2478]. The same
+                // will not happen with isset (and no type casting needs to happen)
+                $optionValuesMapFlipped = array_flip($optionValuesMap);
 
                 $filtersToAdd = [];
 
@@ -360,12 +365,12 @@ class MagentoTranslator {
                         // passed in value of "Cartier"
                         $filtersToAdd[] = new Term($attribCode, (string) $optionValuesMap[$attribValue]);
                     }
-                    else if(in_array($attribValue, $optionValuesMap)){
+                    else if(isset($optionValuesMapFlipped[$attribValue])){
                         // For attributes like 'color', where the ID is already passed in
                         $filtersToAdd[] = new Term($attribCode, (string) $attribValue);
                     }
                     else{
-                        Log::error("Attribute of $attribCode has invalid value: $attribValue. Unable to find matching numeric ID value in lookup array.");
+                        throw new InvalidAttributeValue($attribCode, $attribValue, 'Unable to find matching numeric ID value');
                     }
                 }
 
