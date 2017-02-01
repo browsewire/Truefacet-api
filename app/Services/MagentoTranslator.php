@@ -287,9 +287,12 @@ class MagentoTranslator {
             // When the attribCode is a range, there is no value map. Instead, it's an ES range
             //      e.g. {range: {gte: x, lte: y}}
             if($attribValueIsRange){
-                $rangeValues = explode(self::MAGENTO_RANGE_DELIMITER, $attribOptionValues[0]);
+                // Using `preg_split()` instead of `explode()` so we don't get empty strings. For example, "9000-" will
+                // return ["9000",""]. But we expect just ["9000"].
+                $rangeValues = preg_split('/'.self::MAGENTO_RANGE_DELIMITER.'/', $attribOptionValues[0], 2, PREG_SPLIT_NO_EMPTY);
+                $oldValues = explode(self::MAGENTO_RANGE_DELIMITER, $attribOptionValues[0]);
                 $gte = $rangeValues[0];
-                $lte = isset($rangeValues[1]) ? $rangeValues[1] : null;
+                $lte = (isset($rangeValues[1])) ? $rangeValues[1] : null;
 
                 // Convert any potential floats to ints, then validate to make sure it's an integer
                 //
@@ -300,12 +303,18 @@ class MagentoTranslator {
                 if(!$gteValid = filter_var($gte, FILTER_VALIDATE_INT)){
                     throw new InvalidAttributeValue($attribCode, $gte);
                 }
-                // Then, the upper bound value ($lte)
-                if($lteFloat = filter_var($lte, FILTER_VALIDATE_FLOAT)){
-                    $lte = round($lteFloat, 0);
+
+                if($lte){
+                    // Then, the upper bound value ($lte)
+                    if($lteFloat = filter_var($lte, FILTER_VALIDATE_FLOAT)){
+                        $lte = round($lteFloat, 0);
+                    }
+                    if(!$lteValid = filter_var($lte, FILTER_VALIDATE_INT)){
+                        throw new InvalidAttributeValue($attribCode, $lte);
+                    }
                 }
-                if(!$lteValid = filter_var($lte, FILTER_VALIDATE_INT)){
-                    throw new InvalidAttributeValue($attribCode, $lte);
+                else{
+                    $lteValid = null;
                 }
 
                 // Returns a NEW query, that looks like: {"range":{"price":{"gte":7000,"lte":9000}}}
@@ -327,6 +336,10 @@ class MagentoTranslator {
                 // ----------------------------
                 // Dictionary used to match option value to option ID
                 $optionValuesMap = EavAttribute::buildAttributeValuesMap($attribCode, $storeIds);
+                // Used to determine if a value exists. Faster, and more accurate than in_array(). For example,
+                // using `in_array()`, the value of '2478blalhblah' will match ["key" => 2478]. The same
+                // will not happen with isset (and no type casting needs to happen)
+                $optionValuesMapFlipped = array_flip($optionValuesMap);
 
                 $filtersToAdd = [];
 
@@ -352,12 +365,12 @@ class MagentoTranslator {
                         // passed in value of "Cartier"
                         $filtersToAdd[] = new Term($attribCode, (string) $optionValuesMap[$attribValue]);
                     }
-                    else if(in_array($attribValue, $optionValuesMap)){
+                    else if(isset($optionValuesMapFlipped[$attribValue])){
                         // For attributes like 'color', where the ID is already passed in
                         $filtersToAdd[] = new Term($attribCode, (string) $attribValue);
                     }
                     else{
-                        Log::error("Attribute of $attribCode has invalid value: $attribValue. Unable to find matching numeric ID value in lookup array.");
+                        throw new InvalidAttributeValue($attribCode, $attribValue, 'Unable to find matching numeric ID value');
                     }
                 }
 
