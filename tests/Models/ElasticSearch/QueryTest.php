@@ -30,6 +30,10 @@ class QueryTest extends TestCase {
         $builder = clone $this->builder;
         $range = $builder::createRange('blah', 50, 100, 200, 300);
         $this->assertEquals('{"range":{"blah":{"gte":50,"gt":100,"lte":200,"lt":300}}}', (string) $range);
+
+        $builder = clone $this->builder;
+        $range = $builder::createRange('blah', 0, 0, 0, 0);
+        $this->assertEquals('{"range":{"blah":{"gte":0,"gt":0,"lte":0,"lt":0}}}', (string) $range);
     }
 
     /**

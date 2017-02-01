@@ -158,24 +158,6 @@ class MagentoTranslator {
     }
 
     /**
-     * Given a URL param's value from Magento, turn it into an ElasticSearch range query
-     *
-     *      e.g. - price=7000-9000  ===> {"range":{"price":{"gte":7000,"lte":9000}}}
-     *
-     * @param string $key       The key of a URL param (eg, "price" in example above)
-     * @param string $value     The value of a URL param (eg, "7000-9000 in example above)
-     *
-     * @return Query
-     */
-    public function createRange($key, $value){
-        $values = explode(self::MAGENTO_RANGE_DELIMITER, $value);
-        $gte = $values[0];
-        $lte = isset($values[1]) ? $values[1] : null;
-
-        return Query::createRange($key, $gte, null, $lte);
-    }
-
-    /**
      * Get search index name from DB or Redis cache. Once retrieved, will set as property of this service class to
      * minimize lookups
      *
@@ -289,27 +271,37 @@ class MagentoTranslator {
             if($attribValueIsRange){
                 // Using `preg_split()` instead of `explode()` so we don't get empty strings. For example, "9000-" will
                 // return ["9000",""]. But we expect just ["9000"].
-                $rangeValues = preg_split('/'.self::MAGENTO_RANGE_DELIMITER.'/', $attribOptionValues[0], 2, PREG_SPLIT_NO_EMPTY);
-                $oldValues = explode(self::MAGENTO_RANGE_DELIMITER, $attribOptionValues[0]);
-                $gte = $rangeValues[0];
-                $lte = (isset($rangeValues[1])) ? $rangeValues[1] : null;
+//                $rangeValues = preg_split('/'.self::MAGENTO_RANGE_DELIMITER.'/', $attribOptionValues[0], 2, PREG_SPLIT_NO_EMPTY);
+
+                $rangeValues = [];
+                // Matches a range in the form {numA}-{numB}, where numA|numB are either int or float
+                $matchResult = preg_match('/([0-9]*\.?[0-9]+)\-([0-9]*\.?[0-9]+)?/', $attribOptionValues[0], $rangeValues);
+                $gte = (isset($rangeValues[1])) ? $rangeValues[1] : null;
+                $lte = (isset($rangeValues[2])) ? $rangeValues[2] : null;
+                if($matchResult === false || $matchResult === 0 || is_null($gte)){
+                    throw new InvalidAttributeValue($attribCode, $attribOptionValues[0], 'Ranges must be ints or floats');
+                }
 
                 // Convert any potential floats to ints, then validate to make sure it's an integer
                 //
                 // First, the lower bound value ($gte)
-                if($gteFloat = filter_var($gte, FILTER_VALIDATE_FLOAT)){
+                if(($gteFloat = filter_var($gte, FILTER_VALIDATE_FLOAT)) === true){
                     $gte = round($gteFloat, 0);
                 }
-                if(!$gteValid = filter_var($gte, FILTER_VALIDATE_INT)){
+                // Using a new variable so the error message will contain the passed-in value, and be more articulate
+                $gteValid = filter_var($gte, FILTER_VALIDATE_INT);
+                if($gteValid === false){
                     throw new InvalidAttributeValue($attribCode, $gte);
                 }
 
-                if($lte){
+                if(!is_null($lte)){
                     // Then, the upper bound value ($lte)
-                    if($lteFloat = filter_var($lte, FILTER_VALIDATE_FLOAT)){
+                    if(($lteFloat = filter_var($lte, FILTER_VALIDATE_FLOAT)) === true){
                         $lte = round($lteFloat, 0);
                     }
-                    if(!$lteValid = filter_var($lte, FILTER_VALIDATE_INT)){
+                    //
+                    $lteValid = filter_var($lte, FILTER_VALIDATE_INT);
+                    if($lteValid === false){
                         throw new InvalidAttributeValue($attribCode, $lte);
                     }
                 }

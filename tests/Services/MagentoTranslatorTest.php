@@ -38,19 +38,6 @@ class MagentoTranslatorTest extends TestCase {
      * @group elasticSearch
      * @group magentoTranslator
      */
-    public function testCreateRange(){
-        // price=7000-9000  ===> {"range":{"price":{"gte":7000,"lte":9000}}}
-        $range = $this->translator->createRange('blah', '1200-9000');
-        $this->assertEquals('{"range":{"blah":{"gte":"1200","lte":"9000"}}}', (string) $range);
-
-        $range = $this->translator->createRange('blah', '8000-');
-        $this->assertEquals('{"range":{"blah":{"gte":"8000"}}}', (string) $range);
-    }
-
-    /**
-     * @group elasticSearch
-     * @group magentoTranslator
-     */
     public function testGetStoreIds(){
         $storeIds = $this->translator->getStoreIds(false);
         $this->assertEquals([MagentoTranslator::MAGENTO_ADMIN_STORE_ID,MagentoTranslator::MAGENTO_MAIN_STORE_ID], $storeIds);
@@ -135,6 +122,75 @@ class MagentoTranslatorTest extends TestCase {
 
         $expected = sprintf('{"bool":{"_cache":true,"must":[{"range":{"special_price":{"gte":%s,"lte":%s}}}]}}', $lowerPrice, $upperPrice);
         $this->assertEquals($expected, (string) $query);
+
+        // Test range with 0 values
+        $upperPrice = 0;
+        $lowerPrice = 0;
+        // Input is 'price', output will be 'special_price'
+        $attributes = [
+            'price' => [$lowerPrice.'-'.$upperPrice]
+        ];
+        $boolQuery = new BoolQuery(true);
+        $query = $this->translator->buildAttributeFilters($boolQuery, $attributes, [$store]);
+
+        $expected = sprintf('{"bool":{"_cache":true,"must":[{"range":{"special_price":{"gte":%s,"lte":%s}}}]}}', $lowerPrice, $upperPrice);
+        $this->assertEquals($expected, (string) $query);
+
+        /*
+         * Test range with bad lower bound
+         * expected: failure
+         */
+        $upperPrice = 123;
+        $lowerPrice = 'bad value';
+        // Input is 'price', output will be 'special_price'
+        $attributes = [
+            'price' => [$lowerPrice.'-'.$upperPrice]
+        ];
+        $boolQuery = new BoolQuery(true);
+        $errorMessage = '';
+        try{
+            $query = $this->translator->buildAttributeFilters($boolQuery, $attributes, [$store]);
+        }
+        catch(Exception $e){
+            $errorMessage = $e->getMessage();
+        }
+        $this->assertEquals("Attribute of 'special_price' has invalid value: $lowerPrice-$upperPrice. Ranges must be ints or floats", $errorMessage);
+
+        /*
+         * Test range with bad upper bound
+         * expected: should be ok. Just ignore bad upper bound
+         */
+        $upperPrice = 'bad value';
+        $lowerPrice = 123;
+        // Input is 'price', output will be 'special_price'
+        $attributes = [
+            'price' => [$lowerPrice.'-'.$upperPrice]
+        ];
+        $boolQuery = new BoolQuery(true);
+        $errorMessage = '';
+        $query = $this->translator->buildAttributeFilters($boolQuery, $attributes, [$store]);
+        $expected = sprintf('{"bool":{"_cache":true,"must":[{"range":{"special_price":{"gte":%s}}}]}}', $lowerPrice, $upperPrice);
+        $this->assertEquals($expected, (string) $query);
+
+        /*
+         * Test range with bad upper bound
+         * expected: failure
+         */
+        $upperPrice = 'bad value';
+        $lowerPrice = 'bad value';
+        // Input is 'price', output will be 'special_price'
+        $attributes = [
+            'price' => [$lowerPrice.'-'.$upperPrice]
+        ];
+        $boolQuery = new BoolQuery(true);
+        try{
+            $query = $this->translator->buildAttributeFilters($boolQuery, $attributes, [$store]);
+        }
+        catch(Exception $e){
+            $errorMessage = $e->getMessage();
+
+        }
+        $this->assertEquals("Attribute of 'special_price' has invalid value: $lowerPrice-$upperPrice. Ranges must be ints or floats", $errorMessage);
     }
 
     /**
