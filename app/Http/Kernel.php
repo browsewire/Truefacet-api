@@ -5,7 +5,7 @@ use Illuminate\Foundation\Http\Kernel as HttpKernel;
 class Kernel extends HttpKernel {
 
 	/**
-	 * The application's global HTTP middleware stack.
+	 * The application's global HTTP middleware stack.x
 	 *
 	 * @var array
 	 */
@@ -16,6 +16,7 @@ class Kernel extends HttpKernel {
 		'Illuminate\Session\Middleware\StartSession',
 		'Illuminate\View\Middleware\ShareErrorsFromSession',
 		'App\Http\Middleware\VerifyCsrfToken',
+        \Barryvdh\Cors\HandleCors::class
 	];
 
 	/**

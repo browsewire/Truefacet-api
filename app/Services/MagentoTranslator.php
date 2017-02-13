@@ -193,6 +193,28 @@ class MagentoTranslator {
     }
 
     /**
+     * Converts a Magento EAV attribute code (an ID) to its string value
+     *
+     * @param string $attribCode        The attribute code (e.g., 'manufacturer', 'color', 'gender')
+     * @param int|string $optionId      The ID of the option (e.g., the _type_ of manufacturer, like 'Armani')
+     *
+     * @return null|string
+     */
+    public function attribOptionIdToValue($attribCode, $optionId){
+        $attribValue = null;
+
+        if(!is_null($optionId)){
+            $manufacturerMap = EavAttribute::buildAttributeValuesMap($attribCode, $this->getStoreIds());
+            $manufacturerMap = array_flip($manufacturerMap);
+            if(isset($manufacturerMap[$optionId])){
+                $attribValue = $manufacturerMap[$optionId];
+            }
+        }
+
+        return $attribValue;
+    }
+
+    /**
      * Given an input array of attribute codes => attribute_option_values, this will build up an ES query filtering
      * them.
      *

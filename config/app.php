@@ -150,6 +150,7 @@ return [
          * Third-party Providers...
          */
         'Cviebrock\LaravelElasticsearch\ServiceProvider',
+        Barryvdh\Cors\ServiceProvider::class
 	],
 
 	/*

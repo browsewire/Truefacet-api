@@ -20,10 +20,24 @@ $namespace = 'ElasticSearch';
 Route::get("/$apiPrefix/search/autocomplete", "$namespace\\AutocompleteController@autocomplete");
 
 /**
- * Search/Models/Products
+ * Models/Products
  */
 $namespace = 'Models\\Products';
-$modelName = 'products';
-Route::get("/$apiPrefix/$modelName/search", "$namespace\\ProductsSearchController@search");
+$resourceName = 'products';
+Route::get("/$apiPrefix/$resourceName/search", "$namespace\\ProductsSearchController@search");
 // Route::resource("/$apiPrefix/$modelName", "$namespace\\ProductsController", ['only' => [ 'index', 'show' ]]);
+
+/**
+ * Models/TradeIns
+ */
+$namespace = 'Models\\TradeIns';
+$resourceName = 'trades';
+Route::resource("/$apiPrefix/$resourceName", "$namespace\\TradesController", ['only' => [ 'index', 'show' ]]);
+Route::post("/$apiPrefix/$resourceName/{tradeRequestId}/update", "$namespace\\TradesController@update"); // TODO jordan add numerical test
+Route::post("/$apiPrefix/$resourceName/add_truefacet_item", "$namespace\\TradesController@addTrueFacetItem");
+
+Route::resource("/$apiPrefix/$resourceName/statuses", "$namespace\\StatusesController", ['only' => [ 'store' ]]);
+Route::resource("/$apiPrefix/$resourceName/statuses/types", "$namespace\\StatusesController@getAllStatusTypes");
+Route::post("/$apiPrefix/$resourceName/statuses/{statusId}/update", "$namespace\\StatusesController@update");
+
 

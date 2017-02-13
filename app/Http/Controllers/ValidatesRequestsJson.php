@@ -24,12 +24,8 @@ trait ValidatesRequestsJson {
         $validator = Validator::make($request->all(), $rules, $messages, $customAttributes);
 
         if ($validator->fails()) {
-            $jsonResponse = new JsonResponse($this->formatValidatorMessages($validator->errors()->getMessages()), 422);
+            $jsonResponse = new JsonResponse(['error' => $validator->errors()->getMessages()], 422);
             throw new HttpResponseException($jsonResponse);
         }
-    }
-
-    protected function formatValidatorMessages($messages){
-        return ['error' => $messages];
     }
 }

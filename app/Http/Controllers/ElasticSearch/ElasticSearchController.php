@@ -16,13 +16,9 @@ use App\Http\Controllers\Controller;
 abstract class ElasticSearchController extends Controller
 {
     /**
-     * Default results per page for ES results
-     */
-    const PAGING_DEFAULT_SIZE = 60;
-    /**
      * Default result to start from for ES results
      */
-    const PAGING_DEFAULT_FROM = 0;
+    const ES_PAGING_DEFAULT_FROM = 0;
 
     /**
      * Valid input values to set order of search results. Defaults to position
@@ -37,44 +33,36 @@ abstract class ElasticSearchController extends Controller
      */
     // Not an actual input param key. Used mainly to get result of parsed input array
     const PARAM_NAME_ATTRIBUTES = 'attributes';
-    // JSONP callback param name. Existence of input param is also used to determine if request is type JSONP
-    const PARAM_NAME_JSONP_CALLBACK = 'callback';
     // CatalogCategoryEntity's id, mainly for products
     const PARAM_NAME_CATEGORY_ID = 'categoryId';
-    // Page number for paged ES results
-    const PARAM_NAME_PAGE_NUMBER = 'p';
     // Whatever might've been typed in the search box. aka, an ElasticSearch 'match' query
     const PARAM_NAME_TEXT_SEARCH = 'q';
     // How to order search results. Note that by default, results are ordered by ID, descending
     const PARAM_NAME_ORDER = 'order';
-    // Number of search results per page
-    const PARAM_NAME_SIZE = 'count';
 
     const EXPIRATION_TIME_RESULTS = 3600;
 
     protected $entityType;
 
     protected $attributes = null;
-    protected $callback = null;
+
     protected $categoryIds = null;
     protected $orderBy = null;
-    protected $pagingFrom = null;
-    protected $pagingSize = null;
     protected $searchValue = null;
+    protected $pagingFrom = null;
 
     protected $hasOrderParam = false;
 
     public function __construct()
     {
+        parent::__construct();
+
         /** @var Request $request */
         $request = RequestInput::getFacadeRoot();
         
         $this->validateForJson($request, [
             self::PARAM_NAME_CATEGORY_ID => 'arrayOfIntsOrInt|required_without:'.self::PARAM_NAME_TEXT_SEARCH,
-            self::PARAM_NAME_PAGE_NUMBER => 'integer|min:1',
-            self::PARAM_NAME_JSONP_CALLBACK => 'string',
             self::PARAM_NAME_ORDER => 'in:'.self::ORDER_BY_NEW_ARRIVAL.','.self::ORDER_BY_PRICE_ASC.','.self::ORDER_BY_PRICE_DESC.','.self::ORDER_BY_POSITION,
-            self::PARAM_NAME_SIZE => 'integer',
             self::PARAM_NAME_TEXT_SEARCH => 'string|min:2|required_without:'.self::PARAM_NAME_CATEGORY_ID,
         ]);
 
@@ -86,16 +74,13 @@ abstract class ElasticSearchController extends Controller
         $this->categoryIds = $categoryIds;
         unset($categoryIds);
 
-        // Set the correct FROM
-        $this->pagingSize = $request->has(self::PARAM_NAME_SIZE) ? $request->input(self::PARAM_NAME_SIZE) : self::PAGING_DEFAULT_SIZE;
-        $pageNumber = $request->has(self::PARAM_NAME_PAGE_NUMBER) ? $request->input(self::PARAM_NAME_PAGE_NUMBER) : 1;
-        $this->pagingFrom = $this->pagingSize * ($pageNumber - 1);
+        // Set the correct page to page FROM for ES results
+        $esPageNumber = (!is_null($this->pageNumber)) ? $this->pageNumber : 1;
+        $this->pagingFrom = $this->pagingSize * ($esPageNumber - 1);
 
         $this->searchValue = $request->input(self::PARAM_NAME_TEXT_SEARCH);
         $this->orderBy = $request->has(self::PARAM_NAME_ORDER) ? $request->input(self::PARAM_NAME_ORDER) : self::ORDER_BY_POSITION;
         $this->hasOrderParam = $request->has(self::PARAM_NAME_ORDER);
-
-        $this->callback = $request->input(self::PARAM_NAME_JSONP_CALLBACK);
 
         $this->attributes = $request->except([
             self::PARAM_NAME_CATEGORY_ID,
