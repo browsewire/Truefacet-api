@@ -97,19 +97,19 @@ class Query extends PHPFluentQuery
 
         $query = new Query();
 
-        if($gte){
+        if(!is_null($gte)){
             $query->range()->$fieldName()->gte($gte);
         }
 
-        if($gt){
+        if(!is_null($gt)){
             $query->range()->$fieldName()->gt($gt);
         }
 
-        if($lte){
+        if(!is_null($lte)){
             $query->range()->$fieldName()->lte($lte);
         }
 
-        if($lt){
+        if(!is_null($lt)){
             $query->range()->$fieldName()->lt($lt);
         }
 
