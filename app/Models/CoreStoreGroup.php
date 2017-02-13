@@ -24,8 +24,17 @@ class CoreStoreGroup extends Model
 
     protected $guarded = [];
 
-    
-	/**
+    public function __construct(CoreWebsite $coreWebsite, $name){
+        $attributes = [
+            'website_id' => $coreWebsite->getKey(),
+            'name' => $name
+        ];
+
+        parent::__construct($attributes);
+    }
+
+
+    /**
 	 * @return mixed
 	 */
 	public function getWebsiteId() {

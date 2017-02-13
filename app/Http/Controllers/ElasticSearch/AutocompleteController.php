@@ -5,7 +5,9 @@ use App\Models\ElasticSearch\Options\SortOrderOptions;
 use App\Models\ElasticSearch\Queries\BoolQuery;
 use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
+use App\Models\ElasticSearch\Terms\Terms;
 use App\Models\Traits\Cacheable;
+use App\Services\AutocompleteService;
 use App\Services\MagentoTranslator;
 use Config;
 use Elasticsearch;
@@ -54,6 +56,11 @@ class AutocompleteController extends ElasticSearchController {
             $prodFilter->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('_type', MagentoTranslator::DOCTYPE_PRODUCT));
             $catFilter = new BoolQuery(true);
             $catFilter->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('_type', MagentoTranslator::DOCTYPE_CATEGORY));
+            // For categories, add an additional clause to the MUST bool, to whitelist categories. See
+            /** @var AutocompleteService $autocompleteService */
+            $autocompleteService = App::make('App\Services\AutocompleteService');
+            $catWhitelist = $autocompleteService->getCategoryWhitelist(); // @see getCategoryWhitelist for why we do this
+            $catFilter->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Terms('entity_id', $catWhitelist)); // Note: plural TERMS
             //
             // Now, combine the common filters and _type filters into a SHOULD boolean. Meaning we want documents of _type
             // "category" OR "product"

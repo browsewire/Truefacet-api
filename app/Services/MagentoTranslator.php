@@ -14,11 +14,11 @@ use App\Models\ElasticSearch\Queries\BoolQuery;
 use App\Models\ElasticSearch\Queries\MatchQuery;
 use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
+use App\Models\ElasticSearch\Terms\Terms;
 use App\Models\Traits\Cacheable;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use InvalidArgumentException;
-use Log;
 use PHPFluent\ElasticQueryBuilder\Term;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -206,6 +206,8 @@ class MagentoTranslator {
      *
      * @see EavAttribute::getByCode()
      * @see MagentoTranslator::setCommonFilters()
+     *
+     * TODO make this a very long-lived, cached lookup?
      */
     public function getStoreIds($idsToString = true){
 
@@ -385,7 +387,14 @@ class MagentoTranslator {
     /**
      * Builds category filters and sets category-specific behavior for the query
      *
-     * 1. Adds all category IDs, along with any child IDs, as SHOULD filters to the query. Result will be:
+     * 1. Adds all category IDs, along with any child IDs, as SHOULD filters to the query. These are the categories that
+     *    we should search on.
+     *
+     *    Basically, Magento will pass in a category that it wants results from. We will additionally get all child
+     *    categories (recursively), as Magento assumes that if it requests all products from the "Watches"
+     *    category, it'll also get any watches that are in "Mens Watches" & "Womens Watches".
+     *
+     *    Result will be ($categoriesShould):
      *
      *      {
      *        "must" : [
@@ -418,23 +427,26 @@ class MagentoTranslator {
             $this->categoryToRandomize = $categoryIds[0];
         }
 
-        $categoryTerms = [];
+        // Note that there may be duplicate category IDs here. As far as ElasticSearch is concerned, that is ok. An ID
+        // appearing twice will not mean it has a special boost
+        $categoriesToSearchOn = [];
 
         foreach ($categoryIds as $id){
-            $categoryTerms[] = new Term("categories", (int) $id);
+            $categoriesToSearchOn[] = (int) $id;
+            // Note that this serves as validation. Try to find category by that ID, or throw an exception
+            $category = CatalogCategoryEntity::findOrFail($id);
 
-            $childIdsArray = $this->getChildCategoryIds($id);
+            $childIdsArray = $category->getChildCategoryIds();
             foreach($childIdsArray as $childId){
                 // casting to an int prevents the value from being surrounded by double-quotes in
                 // the eventual stringified JSON
-                $categoryTerms[] = new Term("categories", (int) $childId);
+                $categoriesToSearchOn[] = (int) $childId;
             }
         }
 
-        $shouldBlock = new BoolQuery(true);
-        $shouldBlock->addMultipleClauses(BoolQuery::BOOLTYPE_SHOULD, $categoryTerms);
+        $categoriesTerms = new Terms('categories',$categoriesToSearchOn);
 
-        $boolQuery->addSingleClause(BoolQuery::BOOLTYPE_MUST, $shouldBlock);
+        $boolQuery->addSingleClause(BoolQuery::BOOLTYPE_MUST, $categoriesTerms);
 
         return $boolQuery;
     }
@@ -638,50 +650,6 @@ class MagentoTranslator {
         $functionScore->functionScore()->score_mode = 'sum';
 
         return $functionScore;
-    }
-
-    /**
-     * Returns all child category IDs, if any. Result is cached at each level.
-     *
-     * For example, in a tree structure such as:
-     *
-     *       13
-     *      /  \
-     *     8   12
-     *        /  \
-     *       60  61
-     *
-     * There will be a Redis key/value for all nodes, not just the root (13).
-     *
-     * @param string $categoryId    Primary key value of CatalogCategoryEntity
-     * @param array $childIds       All existing childIds that are known for this categoryId. Mainly used for the
-     *                              recursive functionality
-     *
-     * @return array Child category IDs. Empty array if none found
-     */
-    private function getChildCategoryIds($categoryId, $childIds=[]){
-        $variableKey = $categoryId.','.implode(',', $childIds);
-        $redisKey = Cacheable::getRedisKey($variableKey, 'childCategoryIds', CatalogCategoryEntity::$redisPrimaryKey);
-
-        // Can't use $this in closures, sadly
-        $self = $this;
-        $childIds = Cacheable::getFromCacheOrSet($redisKey, function() use ($categoryId, $childIds, $self){
-            $children = CatalogCategoryEntity::getByParentId($categoryId);
-
-            if($children->count() > 0){
-                /** @var CatalogCategoryEntity $childCategory */
-                foreach ($children as $childCategory){
-                    $childCategoryId = $childCategory->getKey();
-
-                    $childIds = $self->getChildCategoryIds($childCategoryId, $childIds);
-                    $childIds[] = (string) $childCategoryId;
-                }
-            }
-
-            return $childIds;
-        });
-
-        return $childIds;
     }
 
     /**

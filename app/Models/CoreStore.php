@@ -37,8 +37,34 @@ class CoreStore extends Model
 
     protected $guarded = [];
 
-    
-	/**
+    /**
+     * CoreStore constructor.
+     *
+     * @param string $name
+     * @param int $sortOrder
+     * @param bool $isActive Gets converted to int
+     * @param CoreWebsite $coreWebsite
+     * @param CoreStoreGroup $coreStoreGroup
+     */
+    public function __construct(string $name,
+                                int $sortOrder,
+                                bool $isActive,
+                                CoreWebsite $coreWebsite,
+                                CoreStoreGroup $coreStoreGroup){
+
+        $attributes = [
+            'website_id' => $coreWebsite->getKey(),
+            'group_id' => $coreStoreGroup->getKey(),
+            'name' => $name,
+            'sort_order' => $sortOrder,
+            'is_active' => (int) $isActive,
+        ];
+
+        parent::__construct($attributes);
+    }
+
+
+    /**
 	 * @return mixed
 	 */
 	public function getCode() {

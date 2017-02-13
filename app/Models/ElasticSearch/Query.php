@@ -33,9 +33,11 @@ class Query extends PHPFluentQuery
      * Returns the root of this query type. This is meant to be overriden by each child. For example, a 'filtered query'
      * will return a root of { "filtered" : {} }
      *
+     * Override this
+     *
      * @return mixed
      */
-    public function getRoot(){
+    protected function getRoot(){
         return $this;
     }
 
