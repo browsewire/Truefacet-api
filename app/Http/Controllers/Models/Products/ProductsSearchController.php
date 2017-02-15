@@ -37,7 +37,7 @@ class ProductsSearchController extends ElasticSearchController {
             $builder = new Query();
 
             /** @var MagentoTranslator $magentoTranslator */
-            $magentoTranslator = App::make('App\Services\MagentoTranslator', [$builder]);
+            $magentoTranslator = App::make('App\Services\MagentoTranslator');
 
             // Store IDs
             $storeIds = $magentoTranslator->getStoreIds();
@@ -63,7 +63,7 @@ class ProductsSearchController extends ElasticSearchController {
             }
 
             // Will never use a min_score
-            $builder = $magentoTranslator->setCustomSearchVals($boolQuery, $searchValue, null);
+            $builder = $magentoTranslator->setCustomSearchVals($builder, $boolQuery, $searchValue, null);
 
             // Product-specific values
             //

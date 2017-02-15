@@ -30,7 +30,7 @@ class MagentoTranslatorTest extends TestCase {
     public function setUp()
     {
         $this->app = $this->createApplication();
-        $this->translator = $this->app->make('App\Services\MagentoTranslator', [new Query()]);
+        $this->translator = $this->app->make('App\Services\MagentoTranslator');
         parent::setUp();
     }
 
@@ -244,12 +244,11 @@ class MagentoTranslatorTest extends TestCase {
      */
     public function testBuildCommonProductFilters(){
 
-        $translator = clone $this->translator;
+        $translator = $this->translator;
         $boolQuery = new BoolQuery();
         $query = $translator->buildCommonProductFilters($boolQuery, ["1", "3"]);
         $this->assertEquals('{"bool":{"must":[{"term":{"store_id":["1","3"]}},{"term":{"visibility":["2","4"]}},{"term":{"status":["1"]}}]}}', (string) $query);
 
-        $translator->setQuery(new Query());
         $testVisibility = "5";
         $testStatus = "90";
         $boolQuery = new BoolQuery();
@@ -357,24 +356,24 @@ class MagentoTranslatorTest extends TestCase {
      * @group magentoTranslator
      */
     public function testSetCustomSearchVals(){
-        $translator = clone $this->translator;
+        $rootQuery = new Query();
         $testSearchValue = 'where is the Batman';
         $testSearchFields = ['penguin','riddler','killer croc','firefly'];
         $testBool = new BoolQuery(false);
         $testBool->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('testKeyA', 'testValA'));
         $testMultiMatch = new MultiMatchQuery($testSearchFields,$testSearchValue);
-        $query = $translator->setCustomSearchVals($testBool,$testMultiMatch);
-        $this->assertEquals('{"body":{"min_score":'.json_encode(MagentoTranslator::SEARCH_MIN_SCORE).',"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":false,"must":[{"term":{"testKeyA":"testValA"}}]}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}}}', (string) $query);
+        $rootQuery = $this->translator->setCustomSearchVals($rootQuery, $testBool,$testMultiMatch);
+        $this->assertEquals('{"body":{"min_score":'.json_encode(MagentoTranslator::SEARCH_MIN_SCORE).',"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":false,"must":[{"term":{"testKeyA":"testValA"}}]}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}}}', (string) $rootQuery);
 
-        $translator = clone $this->translator;
+        $rootQuery = new Query();
         $testSearchValue = 'where is the Batman';
         $testSearchFields = ['penguin','riddler','killer croc','firefly'];
         $testBool = new BoolQuery(false);
         $testBoolClauses = [new Term('testKeyA', 'testValA'), new Term('testKeyB', 'testValB'), new Term('testKeyC', 'testValC')];
         $testBool->addMultipleClauses(BoolQuery::BOOLTYPE_MUST, $testBoolClauses);
         $testMultiMatch = new MultiMatchQuery($testSearchFields,$testSearchValue);
-        $query = $translator->setCustomSearchVals($testBool,$testMultiMatch,35.1);
-        $this->assertEquals('{"body":{"min_score":'.json_encode(35.1).',"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":false,"must":'.json_encode($testBoolClauses).'}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}}}', (string) $query);
+        $rootQuery = $this->translator->setCustomSearchVals($rootQuery, $testBool,$testMultiMatch,35.1);
+        $this->assertEquals('{"body":{"min_score":'.json_encode(35.1).',"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":false,"must":'.json_encode($testBoolClauses).'}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}}}', (string) $rootQuery);
     }
 
     /**
@@ -396,6 +395,7 @@ class MagentoTranslatorTest extends TestCase {
 
         // Do NOT randomize, as we pass in multiple category IDs
         // Main Bool
+        $rootQuery = new Query();
         $testBool = new BoolQuery(true);
         $testBool->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('testKeyA', 'testValA'));
         // Add categories to bool
@@ -403,12 +403,13 @@ class MagentoTranslatorTest extends TestCase {
         // Create multimatch
         $testMultiMatch = new MultiMatchQuery($testSearchFields,$testSearchValue);
         // Combine the bool and multimatch
-        $query = $translator->setCustomSearchVals($testBool,$testMultiMatch);
+        $rootQuery = $translator->setCustomSearchVals($rootQuery, $testBool, $testMultiMatch);
         //
         $categoriesTerms = '{"terms":{"categories":['.$testCatA->getKey().','.$testCatB->getKey().']}}';
-        $this->assertEquals('{"body":{"min_score":'.MagentoTranslator::SEARCH_MIN_SCORE.',"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":true,"must":[{"term":{"testKeyA":"testValA"}},'.$categoriesTerms.']}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}}}', (string) $query);
+        $this->assertEquals('{"body":{"min_score":'.MagentoTranslator::SEARCH_MIN_SCORE.',"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":true,"must":[{"term":{"testKeyA":"testValA"}},'.$categoriesTerms.']}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}}}', (string) $rootQuery);
 
         // DO Randomize, we only pass in one cat ID
+        $rootQuery = new Query();
         $testBool = new BoolQuery(true);
         $testBool->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('testKeyA', 'testValA'));
         $seedString = Carbon::now()->format('YFd_l');
@@ -418,12 +419,12 @@ class MagentoTranslatorTest extends TestCase {
         // Create multimatch
         $testMultiMatch = new MultiMatchQuery($testSearchFields,$testSearchValue);
         // Combine the bool and multimatch
-        $query = $translator->setCustomSearchVals($testBool,$testMultiMatch);
+        $rootQuery = $translator->setCustomSearchVals($rootQuery, $testBool, $testMultiMatch);
         //
         $categoriesTerms = '{"terms":{"categories":['.$testCatA->getKey().']}}';
         $innerQuery = '{"query":{"bool":{"must":[{"filtered":{"query":{"bool":{"must":{"match_all":{}}}},"filter":{"bool":{"_cache":true,"must":[{"term":{"testKeyA":"testValA"}},'.$categoriesTerms.']}}}},{"multi_match":{"fields":'.json_encode($testSearchFields).',"query":"'.$testSearchValue.'"}}]}}';
         $outer = '{"body":{"min_score":'.MagentoTranslator::SEARCH_MIN_SCORE.',"query":{"functionScore":'.$innerQuery.',"functions":[{"random_score":{"seed":"'.$seedString.'"}}],"score_mode":"sum"}}}}';
-        $this->assertEquals($outer, (string) $query);
+        $this->assertEquals($outer, (string) $rootQuery);
 
     }
 }

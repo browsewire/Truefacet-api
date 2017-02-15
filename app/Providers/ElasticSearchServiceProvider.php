@@ -29,13 +29,8 @@ class ElasticSearchServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-        $app->singleton('App\Services\MagentoTranslator', function ($app, array $params) {
-            if(!$params){
-                throw new Exception('Parameter required to create App\Services\MagentoTranslator');
-            }
-            $builder = $params[0];
-
-            return new MagentoTranslator($builder);
+        $app->singleton('App\Services\MagentoTranslator', function ($app, ...$params) {
+            return new MagentoTranslator();
         });
 
         $app->singleton('App\Services\AutocompleteService', function ($app) {

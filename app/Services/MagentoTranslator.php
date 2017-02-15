@@ -93,8 +93,6 @@ class MagentoTranslator {
         'name_en',
     ];
 
-    /** @var Query $builder */
-    private $builder = null;
     /** @var string Index name of ES queries */
     private $indexAlias = null;
 
@@ -104,28 +102,6 @@ class MagentoTranslator {
      */
     private $shouldRandomize = false;
     private $categoryToRandomize = null;
-
-    public function __construct(Query $builder)
-    {
-        $this->builder = $builder;
-    }
-
-    /**
-     * @return Query
-     */
-    public function getQuery(){
-        return $this->builder;
-    }
-
-    /**
-     * @param Query $query
-     * @return Query
-     */
-    public function setQuery(Query $query){
-        $this->builder = $query;
-
-        return $this->builder;
-    }
 
     /**
      * Whether the ElasticSearch query results should be randomized. Note: this value is set with buildCategoryFilters
@@ -574,6 +550,7 @@ class MagentoTranslator {
      * Dumps `bool` clauses into a filtered->filter block, and optionally, a full-text `multi_match` clause, to the
      * final ES search query
      *
+     * @param Query $rootQuery                  The root of the main query that we'll be sending to ElasticSearch
      * @param BoolQuery $boolQuery
      * @param MultiMatchQuery $multiMatchQuery  Default: null
      * @param float $minScore                   Minimum score of search results. Only set when $multiMatchQuery is set.
@@ -583,7 +560,7 @@ class MagentoTranslator {
      *
      * @see MagentoTranslator::SEARCH_MIN_SCORE
      */
-    public function setCustomSearchVals(BoolQuery $boolQuery, MultiMatchQuery $multiMatchQuery = null, $minScore = self::SEARCH_MIN_SCORE){
+    public function setCustomSearchVals(Query $rootQuery, BoolQuery $boolQuery, MultiMatchQuery $multiMatchQuery = null, $minScore = self::SEARCH_MIN_SCORE){
         // $filteredClause will eventually be tacked onto:
         //      body()->query()->bool()->must()->filtered()->[...]
         $filteredClause = new FilteredClause();
@@ -597,7 +574,7 @@ class MagentoTranslator {
         if($multiMatchQuery){
             array_push($mustClauseContents, $multiMatchQuery);
             if($minScore){
-                $this->builder->body()->setMinScore($minScore);
+                $rootQuery->body()->setMinScore($minScore);
             }
         }
 
@@ -605,14 +582,14 @@ class MagentoTranslator {
         $mainCriteria->addSingleClause(BoolQuery::BOOLTYPE_MUST, $mustClauseContents);
 
         if(!$this->getShouldRandomize()){
-            $this->builder->body()->query($mainCriteria);
+            $rootQuery->body()->query($mainCriteria);
         }
         else{
             $functionScore = $this->buildRandomizationClause($mainCriteria);
-            $this->builder->body()->query($functionScore);
+            $rootQuery->body()->query($functionScore);
         }
 
-        return $this->builder;
+        return $rootQuery;
     }
 
     /**

@@ -41,7 +41,7 @@ class AutocompleteController extends ElasticSearchController {
             $builder = new Query();
 
             /** @var MagentoTranslator $magentoTranslator */
-            $magentoTranslator = App::make('App\Services\MagentoTranslator', [$builder]);
+            $magentoTranslator = App::make('App\Services\MagentoTranslator');
 
             // Store IDs
             $storeIds = $magentoTranslator->getStoreIds();
@@ -73,7 +73,7 @@ class AutocompleteController extends ElasticSearchController {
             $autocompleteInput->setType(MultiMatchQuery::TYPE_MATCH_PHRASE_PREFIX);
 
             // Combine filter and multi_match, and dump it all back into $builder
-            $builder = $magentoTranslator->setCustomSearchVals($combinedFilter, $autocompleteInput);
+            $builder = $magentoTranslator->setCustomSearchVals($builder, $combinedFilter, $autocompleteInput);
 
             // Product-specific values
             //
