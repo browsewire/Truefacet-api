@@ -7,9 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Class TradeRequest
+ * ----
+ * Any generic information that pertains to the entire trade, but doesn't fit in the items to trade/request, or statuses
  *
- * @property string $comment
- * @property string $customer_id
+ * @property string $comment    Comments about this trade, made by TrueFacet staff
+ * @property int $customer_id   Customer making request
  */
 class TradeRequest extends Model
 {

@@ -7,13 +7,15 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Class ItemRequestedAtTf
+ * ----------------------------------
+ * Any TrueFacet info for the item a customer wants
  *
- * @property int product_id
- * @property int owning_customer_id
- * @property int item_requested_id
- * @property int price
- * @property string payout_rule_name
- * @property string sku
+ * @property int $product_id            ID of Magento product entity this refers to
+ * @property int $owning_customer_id    ID of Magento customer that owns/is-selling this product
+ * @property int $item_requested_id     Refers back to the ItemRequested object
+ * @property string $price (decimal)    The price of the item in our system
+ * @property int $payout_rule_name      Payout rule for customer
+ * @property string $sku                SKU of Magento product entity this refers to
  */
 class ItemRequestedAtTf extends Model
 {

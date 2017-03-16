@@ -143,6 +143,8 @@ class TradesController extends Controller {
             $this->validateArray($itemAttributes, [
                 'id' => 'int|min:1|required',
                 'cost' => 'string|between:1,13',
+                'item_name' => 'string|between:2,255',
+                'credit_added' => 'string|between:1,13',
                 'list_price' => 'string|between:1,13',
                 'retail_price' => 'string|between:1,13',
                 'flip_price' => 'string|between:1,13',

@@ -9,8 +9,10 @@ use InvalidArgumentException;
 
 /**
  * Class TradeStatusType
+ * ---------------------
+ * All the different status values a tarde request can have. This is a largely static table
  *
- * @property string $value Human-readable value
+ * @property string $value  Human-readable value of the status
  */
 class TradeStatusType extends Model
 {

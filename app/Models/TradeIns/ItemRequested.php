@@ -7,19 +7,24 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Class ItemRequested
+ * -------------------
+ * Item that the customer wants from us
  *
- * @property int $trade_request_id trade_request ID,
- * @property string $item_type Type of item, eg, "Watches" or "Jewelry",
- * @property int $brand_id Manufacturer (EAV) option id,
- * @property int $model_id Watch_type (EAV) option id,
- * @property string $condition_scale Condition (EAV) option id,
- * @property string $other_brands Other brands,
- * @property string $other_watch_type Other watch types this may fall under,
- * @property string $source Where this item came from,
- * @property string $retail_price Retail price,
- * @property string $cost What it costs to source item if we dont already have it,
- * @property string $tell_us Customer comments,
- * @property string $extra_credit Extra credit given to customer for this item, aka, discount on new
+ * @property int $trade_request_id      ID of parent TradeRequest entity
+ * @property string $item_type          Type of item, eg, "Watches" or "Jewelry"
+ * @property int $brand_id              EAV Option ID of the 'manufacturer' attribute
+ * @property int $model_id              EAV Option ID of the 'watch_type' attribute. Jewelry trade-ins will always have
+ *                                      this prop be null
+ * @property string $condition_scale    EAV Option ID of the 'condition' attribute
+ * @property string $other_brands       If the item they want is of a brand that we don't have in our system
+ * @property string $other_watch_type   If the item they want is of a brand that we don't have in our system, but for
+ *                                      watches
+ * @property string $source             Where this item came from, like a vendor name as one example
+ * @property string $retail_price       Retail price of item
+ * @property string $cost               What it costs to source item if we dont already have it
+ * @property string $tell_us            Customer comments for the item. Sometimes contains TrueFacet SKU if the item
+ *                                      they want is in our system, in the form: "Product Code: $sku"
+ * @property string $extra_credit       Extra credit given to the customer for this item (aka, discount on new)
  */
 class ItemRequested extends Model
 {
