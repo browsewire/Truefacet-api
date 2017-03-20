@@ -5,7 +5,7 @@ namespace App\Models;
 use App\Constants\ValueType;
 use App\Exceptions\Models\ModelNotFoundException;
 use App\Models\Traits\Cacheable;
-use App\Services\MagentoTranslator;
+use App\Services\ElasticSearch\MagentoTranslator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\Routing\Exception\InvalidParameterException;

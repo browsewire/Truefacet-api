@@ -2,11 +2,9 @@
 
 namespace App\Providers;
 
-use App\Models\ElasticSearch\Query;
-use App\Services\AutocompleteService;
-use App\Services\MagentoTranslator;
+use App\Services\ElasticSearch\AutocompleteService;
+use App\Services\ElasticSearch\MagentoTranslator;
 use Illuminate\Support\ServiceProvider;
-use League\Flysystem\Exception;
 
 class ElasticSearchServiceProvider extends ServiceProvider
 {
@@ -29,11 +27,11 @@ class ElasticSearchServiceProvider extends ServiceProvider
     {
         $app = $this->app;
 
-        $app->singleton('App\Services\MagentoTranslator', function ($app, ...$params) {
+        $app->singleton('App\Services\ElasticSearch\MagentoTranslator', function ($app, ...$params) {
             return new MagentoTranslator();
         });
 
-        $app->singleton('App\Services\AutocompleteService', function ($app) {
+        $app->singleton('App\Services\ElasticSearch\AutocompleteService', function ($app) {
             return new AutocompleteService();
         });
     }

@@ -1,4 +1,4 @@
-<?php namespace App\Services;
+<?php namespace App\Services\ElasticSearch;
 use App\Models\CatalogCategoryEntity;
 
 

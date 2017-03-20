@@ -7,8 +7,8 @@ use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
 use App\Models\ElasticSearch\Terms\Terms;
 use App\Models\Traits\Cacheable;
-use App\Services\AutocompleteService;
-use App\Services\MagentoTranslator;
+use App\Services\ElasticSearch\AutocompleteService;
+use App\Services\ElasticSearch\MagentoTranslator;
 use Config;
 use Elasticsearch;
 use Illuminate\Http\JsonResponse;
@@ -41,10 +41,12 @@ class AutocompleteController extends ElasticSearchController {
             $builder = new Query();
 
             /** @var MagentoTranslator $magentoTranslator */
-            $magentoTranslator = App::make('App\Services\MagentoTranslator');
+            $magentoTranslator = App::make('App\Services\ElasticSearch\MagentoTranslator');
 
             // Store IDs
-            $storeIds = $magentoTranslator->getStoreIds();
+            /** @var App\Services\Magento\MagentoLookupService $lookupService */
+            $lookupService = App::make('App\Services\Magento\MagentoLookupService');
+            $storeIds = $lookupService->getStoreIds();
 
             $builder->setSearchIndex($magentoTranslator->getIndexAlias());
 
@@ -58,7 +60,7 @@ class AutocompleteController extends ElasticSearchController {
             $catFilter->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Term('_type', MagentoTranslator::DOCTYPE_CATEGORY));
             // For categories, add an additional clause to the MUST bool, to whitelist categories. See
             /** @var AutocompleteService $autocompleteService */
-            $autocompleteService = App::make('App\Services\AutocompleteService');
+            $autocompleteService = App::make('App\Services\ElasticSearch\AutocompleteService');
             $catWhitelist = $autocompleteService->getCategoryWhitelist(); // @see getCategoryWhitelist for why we do this
             $catFilter->addSingleClause(BoolQuery::BOOLTYPE_MUST, new Terms('entity_id', $catWhitelist)); // Note: plural TERMS
             //

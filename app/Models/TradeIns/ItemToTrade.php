@@ -92,9 +92,11 @@ class ItemToTrade extends Model
      */
     public function getBoxSizersAttribute(){
         $boxAndPaper = $this->attributes['box_sizers'];
-        $translator = App::make('App\Services\MagentoTranslator');
 
-        return $translator->attribOptionIdToValue('box_and_paper', $boxAndPaper);
+        /** @var App\Services\Magento\MagentoLookupService $lookupService */
+        $lookupService = App::make('App\Services\Magento\MagentoLookupService');
+
+        return $lookupService->getAttribValueFromId('box_and_paper', $boxAndPaper);
     }
 
     /**
@@ -104,9 +106,11 @@ class ItemToTrade extends Model
      */
     public function getBrandIdAttribute(){
         $brandId = $this->attributes['brand_id'];
-        $translator = App::make('App\Services\MagentoTranslator');
 
-        return $translator->attribOptionIdToValue('manufacturer', $brandId);
+        /** @var App\Services\Magento\MagentoLookupService $lookupService */
+        $lookupService = App::make('App\Services\Magento\MagentoLookupService');
+
+        return $lookupService->getAttribValueFromId('manufacturer', $brandId);
     }
 
     /**
@@ -116,8 +120,10 @@ class ItemToTrade extends Model
      */
     public function getModelIdAttribute(){
         $modelId = $this->attributes['model_id'];
-        $translator = App::make('App\Services\MagentoTranslator');
 
-        return $translator->attribOptionIdToValue('watch_type', $modelId);
+        /** @var App\Services\Magento\MagentoLookupService $lookupService */
+        $lookupService = App::make('App\Services\Magento\MagentoLookupService');
+
+        return $lookupService->getAttribValueFromId('watch_type', $modelId);
     }
 }

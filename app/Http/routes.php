@@ -32,12 +32,20 @@ Route::get("/$apiPrefix/$resourceName/search", "$namespace\\ProductsSearchContro
  */
 $namespace = 'Models\\TradeIns';
 $resourceName = 'trades';
-Route::resource("/$apiPrefix/$resourceName", "$namespace\\TradesController", ['only' => [ 'index', 'show' ]]);
-Route::post("/$apiPrefix/$resourceName/{tradeRequestId}/update", "$namespace\\TradesController@update"); // TODO jordan add numerical test
-Route::post("/$apiPrefix/$resourceName/add_truefacet_item", "$namespace\\TradesController@addTrueFacetItem");
 
+// Statuses
 Route::resource("/$apiPrefix/$resourceName/statuses", "$namespace\\StatusesController", ['only' => [ 'store' ]]);
 Route::resource("/$apiPrefix/$resourceName/statuses/types", "$namespace\\StatusesController@getAllStatusTypes");
 Route::post("/$apiPrefix/$resourceName/statuses/{statusId}/update", "$namespace\\StatusesController@update");
+
+// Send trade emails
+Route::get("/$apiPrefix/$resourceName/sendEmail", "$namespace\\TradesEmailController@sendEmail");
+
+// Trade actions
+Route::post("/$apiPrefix/$resourceName/{tradeRequestId}/update", "$namespace\\TradesController@update");
+Route::post("/$apiPrefix/$resourceName/add_truefacet_item", "$namespace\\TradesController@addTrueFacetItem");
+
+// Read-only resources
+Route::resource("/$apiPrefix/$resourceName", "$namespace\\TradesController", ['only' => [ 'index', 'show' ]]);
 
 

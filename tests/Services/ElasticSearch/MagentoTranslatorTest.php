@@ -8,7 +8,7 @@ use App\Models\EavAttributeOptionValue;
 use App\Models\ElasticSearch\Queries\BoolQuery;
 use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
-use App\Services\MagentoTranslator;
+use App\Services\ElasticSearch\MagentoTranslator;
 use Carbon\Carbon;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -30,20 +30,8 @@ class MagentoTranslatorTest extends TestCase {
     public function setUp()
     {
         $this->app = $this->createApplication();
-        $this->translator = $this->app->make('App\Services\MagentoTranslator');
+        $this->translator = $this->app->make('App\Services\ElasticSearch\MagentoTranslator');
         parent::setUp();
-    }
-
-    /**
-     * @group elasticSearch
-     * @group magentoTranslator
-     */
-    public function testGetStoreIds(){
-        $storeIds = $this->translator->getStoreIds(false);
-        $this->assertEquals([MagentoTranslator::MAGENTO_ADMIN_STORE_ID,MagentoTranslator::MAGENTO_MAIN_STORE_ID], $storeIds);
-
-        $storeIds = $this->translator->getStoreIds();
-        $this->assertEquals([(string)MagentoTranslator::MAGENTO_ADMIN_STORE_ID,(string)MagentoTranslator::MAGENTO_MAIN_STORE_ID], $storeIds);
     }
 
     /**

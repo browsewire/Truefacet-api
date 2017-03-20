@@ -93,9 +93,11 @@ class ItemRequested extends Model
      */
     public function getBrandIdAttribute(){
         $attr = $this->attributes['brand_id'];
-        $translator = App::make('App\Services\MagentoTranslator');
 
-        return $translator->attribOptionIdToValue('manufacturer', $attr);
+        /** @var App\Services\Magento\MagentoLookupService $lookupService */
+        $lookupService = App::make('App\Services\Magento\MagentoLookupService');
+
+        return $lookupService->getAttribValueFromId('manufacturer', $attr);
     }
 
     /**
@@ -107,9 +109,11 @@ class ItemRequested extends Model
      */
     public function getModelIdAttribute(){
         $attr = $this->attributes['model_id'];
-        $translator = App::make('App\Services\MagentoTranslator');
 
-        return $translator->attribOptionIdToValue('watch_type', $attr);
+        /** @var App\Services\Magento\MagentoLookupService $lookupService */
+        $lookupService = App::make('App\Services\Magento\MagentoLookupService');
+
+        return $lookupService->getAttribValueFromId('watch_type', $attr);
     }
 
     /**
@@ -119,8 +123,10 @@ class ItemRequested extends Model
      */
     public function getConditionScaleAttribute(){
         $attr = $this->attributes['condition_scale'];
-        $translator = App::make('App\Services\MagentoTranslator');
 
-        return $translator->attribOptionIdToValue('condition', $attr);
+        /** @var App\Services\Magento\MagentoLookupService $lookupService */
+        $lookupService = App::make('App\Services\Magento\MagentoLookupService');
+
+        return $lookupService->getAttribValueFromId('condition', $attr);
     }
 }

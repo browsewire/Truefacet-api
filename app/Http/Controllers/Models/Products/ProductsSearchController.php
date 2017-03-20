@@ -3,10 +3,9 @@
 use App;
 use App\Http\Controllers\ElasticSearch\ElasticSearchController;
 use App\Models\ElasticSearch\Queries\BoolQuery;
-use App\Models\ElasticSearch\Queries\MultiMatchQuery;
 use App\Models\ElasticSearch\Query;
 use App\Models\Traits\Cacheable;
-use App\Services\MagentoTranslator;
+use App\Services\ElasticSearch\MagentoTranslator;
 use Config;
 use Elasticsearch;
 use Illuminate\Http\JsonResponse;
@@ -37,10 +36,12 @@ class ProductsSearchController extends ElasticSearchController {
             $builder = new Query();
 
             /** @var MagentoTranslator $magentoTranslator */
-            $magentoTranslator = App::make('App\Services\MagentoTranslator');
+            $magentoTranslator = App::make('App\Services\ElasticSearch\MagentoTranslator');
 
             // Store IDs
-            $storeIds = $magentoTranslator->getStoreIds();
+            /** @var App\Services\Magento\MagentoLookupService $lookupService */
+            $lookupService = App::make('App\Services\Magento\MagentoLookupService');
+            $storeIds = $lookupService->getStoreIds();
 
             // Common search values for Products
             $builder->setSearchIndex($magentoTranslator->getIndexAlias());

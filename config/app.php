@@ -144,6 +144,7 @@ return [
 		'App\Providers\ConfigServiceProvider',
 		'App\Providers\EventServiceProvider',
         'App\Providers\ElasticSearchServiceProvider',
+        'App\Providers\MagentoServiceProvider',
 		'App\Providers\RouteServiceProvider',
 
         /*

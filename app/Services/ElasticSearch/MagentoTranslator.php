@@ -1,4 +1,4 @@
-<?php namespace App\Services;
+<?php namespace App\Services\ElasticSearch;
 
 use App\Exceptions\Http\HttpInvalidParamException;
 use App\Exceptions\Models\AttributeCodeValueException;
@@ -24,6 +24,9 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Class MagentoTranslator
+ * -----------------------
+ * Creates ElasticSearch (ES) queries that are compatible with the types of ES queries that Magento's Smile ES plugin
+ * spits out. We are basically creating queries are searching through ES documents that the Smile plugin generated
  *
  * @package App\Services
  */
@@ -169,49 +172,6 @@ class MagentoTranslator {
      */
     public function getIsAttribRange($code){
         return in_array($code, self::$attribValueIsRange, true);
-    }
-
-    /**
-     * Array of store ids to make queries on. These are used to filter:
-     *  1. Filter search results
-     *  2. Filter attribute option values, when creating code=>id maps
-     *
-     * @param bool $idsToString Whether to cast the storeIds to strings or keep them as ints. Default: true
-     *
-     * @return array
-     *
-     * @see EavAttribute::getByCode()
-     * @see MagentoTranslator::setCommonFilters()
-     *
-     * TODO make this a very long-lived, cached lookup?
-     */
-    public function getStoreIds($idsToString = true){
-
-        return $idsToString ?
-            [(string) self::MAGENTO_ADMIN_STORE_ID, (string) self::MAGENTO_MAIN_STORE_ID] :
-            [self::MAGENTO_ADMIN_STORE_ID, self::MAGENTO_MAIN_STORE_ID];
-    }
-
-    /**
-     * Converts a Magento EAV attribute code (an ID) to its string value
-     *
-     * @param string $attribCode        The attribute code (e.g., 'manufacturer', 'color', 'gender')
-     * @param int|string $optionId      The ID of the option (e.g., the _type_ of manufacturer, like 'Armani')
-     *
-     * @return null|string
-     */
-    public function attribOptionIdToValue($attribCode, $optionId){
-        $attribValue = null;
-
-        if(!is_null($optionId)){
-            $manufacturerMap = EavAttribute::buildAttributeValuesMap($attribCode, $this->getStoreIds());
-            $manufacturerMap = array_flip($manufacturerMap);
-            if(isset($manufacturerMap[$optionId])){
-                $attribValue = $manufacturerMap[$optionId];
-            }
-        }
-
-        return $attribValue;
     }
 
     /**
