@@ -39,7 +39,7 @@ Route::resource("/$apiPrefix/$resourceName/statuses/types", "$namespace\\Statuse
 Route::post("/$apiPrefix/$resourceName/statuses/{statusId}/update", "$namespace\\StatusesController@update");
 
 // Send trade emails
-Route::get("/$apiPrefix/$resourceName/sendEmail", "$namespace\\TradesEmailController@sendEmail");
+Route::post("/$apiPrefix/$resourceName/sendEmail", "$namespace\\TradesEmailController@sendEmail");
 
 // Trade actions
 Route::post("/$apiPrefix/$resourceName/{tradeRequestId}/update", "$namespace\\TradesController@update");
