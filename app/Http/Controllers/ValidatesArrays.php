@@ -1,9 +1,7 @@
 <?php namespace App\Http\Controllers;
 
-use Illuminate\Foundation\Validation\ValidatesRequests;
 use Illuminate\Http\Exception\HttpResponseException;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Validator;
 
 trait ValidatesArrays {
@@ -15,6 +13,8 @@ trait ValidatesArrays {
      * @param array $rules
      * @param array $messages
      * @param array $customAttributes
+     *
+     * @throws HttpResponseException Thrown with standard JSON error when validation fails
      */
     public function validateArray(array $data, array $rules, array $messages = [], array $customAttributes = []){
         $validator = Validator::make($data, $rules, $messages, $customAttributes);

@@ -1,10 +1,12 @@
 <?php namespace App\Http\Controllers;
 
+use HttpResponseException;
 use Illuminate\Foundation\Bus\DispatchesJobs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Request as RequestInput;
+use Validator;
 
 abstract class Controller extends BaseController {
 
@@ -90,5 +92,4 @@ abstract class Controller extends BaseController {
             return (new JsonResponse($responseData, $responseCode));
         }
     }
-
 }

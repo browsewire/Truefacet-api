@@ -48,4 +48,10 @@ Route::post("/$apiPrefix/$resourceName/add_truefacet_item", "$namespace\\TradesC
 // Read-only resources
 Route::resource("/$apiPrefix/$resourceName", "$namespace\\TradesController", ['only' => [ 'index', 'show' ]]);
 
+/**
+ * ZipCodes
+ */
+$namespace = 'Models\\ZipCodes';
+$resourceName = 'zip_code';
 
+Route::get("/$apiPrefix/$resourceName/{zipCode}", "$namespace\\ZipCodeController@getZipCode", ['only' => [ 'show' ]]);
